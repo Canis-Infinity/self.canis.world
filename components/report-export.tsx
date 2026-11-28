@@ -26,6 +26,7 @@ export function ReportExport({
   from,
   to,
   query,
+  sortOrder,
   includeImages,
   onImagesChange,
   disabled,
@@ -38,6 +39,7 @@ export function ReportExport({
   from: Date;
   to: Date;
   query: string;
+  sortOrder: "asc" | "desc";
   includeImages: boolean;
   onImagesChange: (value: boolean) => void;
   disabled: boolean;
@@ -59,7 +61,7 @@ export function ReportExport({
   );
   useEffect(
     () => setDownload(null),
-    [records, from, to, query, includeImages, format],
+    [records, from, to, query, sortOrder, includeImages, format],
   );
   useEffect(() => {
     if (mobile && format === "print") setFormat("pdf");
@@ -168,7 +170,7 @@ export function ReportExport({
         <DialogHeader>
           <DialogTitle>匯出回診摘要</DialogTitle>
           <DialogDescription>
-            請確認目前套用的篩選條件，並選擇輸出格式。
+            請確認目前套用的篩選條件與排序方式，並選擇輸出格式。
           </DialogDescription>
         </DialogHeader>
         <Toaster toastManager={manager}>
@@ -177,6 +179,10 @@ export function ReportExport({
               {[
                 ["日期區間", `${dayKey(from)} 至 ${dayKey(to)}`],
                 ["搜尋關鍵字", query || "全部關鍵字"],
+                [
+                  "排序方式",
+                  sortOrder === "desc" ? "時間由新到舊" : "時間由舊到新",
+                ],
                 ["紀錄筆數", `${total} 筆`],
               ].map(([label, value]) => (
                 <div

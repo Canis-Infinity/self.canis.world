@@ -390,6 +390,7 @@ export function SelfApp({
                   from={from}
                   to={to}
                   query={query}
+                  sortOrder={sortOrder}
                   includeImages={includeImages}
                   onImagesChange={setIncludeImages}
                   disabled={
