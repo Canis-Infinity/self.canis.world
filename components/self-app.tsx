@@ -29,6 +29,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Empty,
   EmptyHeader,
   EmptyTitle,
@@ -103,6 +110,7 @@ export function SelfApp({
   const [revision, setRevision] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [includeImages, setIncludeImages] = useState(false);
   const [month, setMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -147,8 +155,9 @@ export function SelfApp({
       to: end.toISOString(),
       kind: view === "dashboard" || view === "report" ? "journal" : view,
       q: view === "appointment" ? "" : search,
+      ...(view === "report" ? { sort: sortOrder } : {}),
     }).toString();
-  }, [view, from, to, search, month]);
+  }, [view, from, to, search, month, sortOrder]);
   const load = useCallback(
     async (background = false) => {
       activeRequest.current?.abort();
@@ -418,7 +427,9 @@ export function SelfApp({
           </div>
         )}
         {view !== "appointment" && (
-          <div className="grid min-w-0 items-end gap-4 rounded-xl border bg-background p-4 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] print:hidden">
+          <div
+            className={`grid min-w-0 items-end gap-4 rounded-xl border bg-background p-4 ${view === "report" ? "md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]" : "md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"} print:hidden`}
+          >
             <DateRangeField
               from={from}
               to={to}
@@ -442,6 +453,26 @@ export function SelfApp({
                 }}
               />
             </div>
+            {view === "report" && (
+              <Select
+                value={sortOrder}
+                onValueChange={(value) => {
+                  if (value !== "asc" && value !== "desc") return;
+                  setSortOrder(value);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label="紀錄時間排序" className="w-full">
+                  <SelectValue>
+                    {sortOrder === "desc" ? "新的在前" : "舊的在前"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="desc">新的在前</SelectItem>
+                  <SelectItem value="asc">舊的在前</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </div>
         )}
         {!validRange && view !== "appointment" && (
