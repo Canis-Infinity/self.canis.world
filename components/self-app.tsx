@@ -464,12 +464,12 @@ export function SelfApp({
               >
                 <SelectTrigger aria-label="紀錄時間排序" className="w-full">
                   <SelectValue>
-                    {sortOrder === "desc" ? "新的在前" : "舊的在前"}
+                    {sortOrder === "desc" ? "時間由新到舊" : "時間由舊到新"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="desc">新的在前</SelectItem>
-                  <SelectItem value="asc">舊的在前</SelectItem>
+                  <SelectItem value="desc">時間由新到舊</SelectItem>
+                  <SelectItem value="asc">時間由舊到新</SelectItem>
                 </SelectContent>
               </Select>
             )}
