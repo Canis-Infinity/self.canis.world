@@ -16,11 +16,13 @@ export function DateTimeField({
   value,
   onChange,
   dateOnly = false,
+  minutePrecision = false,
 }: {
   label: string;
   value: Date;
   onChange: (value: Date) => void;
   dateOnly?: boolean;
+  minutePrecision?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -54,7 +56,7 @@ export function DateTimeField({
                   next.setHours(
                     value.getHours(),
                     value.getMinutes(),
-                    value.getSeconds(),
+                    minutePrecision ? 0 : value.getSeconds(),
                     0,
                   );
                   onChange(next);
@@ -78,9 +80,9 @@ export function DateTimeField({
             type="time"
             aria-label={`${label}時間`}
             required
-            step="1"
+            step={minutePrecision ? 60 : 1}
             className="appearance-none bg-background [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
-            value={`${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}:${String(value.getSeconds()).padStart(2, "0")}`}
+            value={`${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}${minutePrecision ? "" : `:${String(value.getSeconds()).padStart(2, "0")}`}`}
             onChange={(e) => {
               const [h, m, seconds = 0] = e.target.value.split(":").map(Number);
               if (
@@ -90,7 +92,7 @@ export function DateTimeField({
                 Number.isFinite(seconds)
               ) {
                 const d = new Date(value);
-                d.setHours(h, m, seconds, 0);
+                d.setHours(h, m, minutePrecision ? 0 : seconds, 0);
                 onChange(d);
               }
             }}

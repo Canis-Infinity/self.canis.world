@@ -41,6 +41,12 @@ import {
   type Kind,
 } from "@/lib/records";
 
+function toMinute(value: Date) {
+  const date = new Date(value);
+  date.setSeconds(0, 0);
+  return date;
+}
+
 export function EntryEditor({
   kind,
   record,
@@ -60,10 +66,14 @@ export function EntryEditor({
     record ? new Date(record.occurredAt) : initialDate || new Date(),
   );
   const [bedtime, setBedtime] = useState(() =>
-    record?.kind === "sleep" ? new Date(record.data.bedtime) : new Date(),
+    toMinute(
+      record?.kind === "sleep" ? new Date(record.data.bedtime) : new Date(),
+    ),
   );
   const [wakeAt, setWakeAt] = useState(() =>
-    record?.kind === "sleep" ? new Date(record.data.wakeAt) : new Date(),
+    toMinute(
+      record?.kind === "sleep" ? new Date(record.data.wakeAt) : new Date(),
+    ),
   );
   const [data, setData] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -260,8 +270,8 @@ export function EntryEditor({
           break;
         case "sleep":
           values = {
-            bedtime: bedtime.toISOString(),
-            wakeAt: wakeAt.toISOString(),
+            bedtime: toMinute(bedtime).toISOString(),
+            wakeAt: toMinute(wakeAt).toISOString(),
             quality: Number(data.quality),
           };
           break;
@@ -433,12 +443,14 @@ export function EntryEditor({
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <DateTimeField
-                      label="入睡時間"
+                      label="入睡"
+                      minutePrecision
                       value={bedtime}
                       onChange={setBedtime}
                     />
                     <DateTimeField
-                      label="起床時間"
+                      label="起床"
+                      minutePrecision
                       value={wakeAt}
                       onChange={setWakeAt}
                     />
