@@ -1,5 +1,12 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import Link from "next/link";
 import { flushSync } from "react-dom";
 import { RecordPagination } from "./record-pagination";
@@ -321,7 +328,12 @@ export function SelfApp({
         data-record-kind={r.kind}
         className={`record-card ${longContent ? "record-card-long" : ""} ${rating !== null ? "border-l-4" : ""}`}
         style={
-          rating !== null ? { borderLeftColor: scoreColor(rating) } : undefined
+          rating !== null
+            ? ({
+                borderLeftColor: scoreColor(rating),
+                "--record-score-color": scoreColor(rating),
+              } as CSSProperties)
+            : undefined
         }
       >
         <CardHeader>
