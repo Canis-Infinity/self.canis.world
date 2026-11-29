@@ -228,8 +228,9 @@
   .record-card [data-slot="card-header"] svg {
     color: var(--report-accent);
   }
-  .record-card.border-l-4 {
+  #main .record-card.border-l-4 {
     border: 0.6mm solid var(--record-score-color);
+    background: color-mix(in srgb, var(--record-score-color) 5%, white) !important;
   }
   .record-indicators {
     gap: 2mm;
