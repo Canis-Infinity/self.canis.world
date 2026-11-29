@@ -229,7 +229,7 @@
     color: var(--report-accent);
   }
   .record-card.border-l-4 {
-    border-left-width: 4px;
+    border-left-width: 3mm;
   }
   .record-indicators {
     gap: 2mm;

@@ -68,6 +68,7 @@ import {
   dayKey,
   dateLabel,
   summary,
+  formatSleepDuration,
   type Kind,
   type Entry,
 } from "@/lib/records";
@@ -244,7 +245,7 @@ export function SelfApp({
   const moodAverage =
     stats?.moodAverage == null ? "—" : stats.moodAverage.toFixed(1);
   const sleepAverage =
-    stats?.sleepAverage == null ? "—" : stats.sleepAverage.toFixed(1);
+    stats?.sleepAverage == null ? "—" : formatSleepDuration(stats.sleepAverage);
   const appetiteAverage =
     stats?.appetiteAverage == null ? "—" : stats.appetiteAverage.toFixed(1);
   async function prepareExport() {
@@ -553,7 +554,7 @@ export function SelfApp({
                     {
                       label: "平均睡眠",
                       value: sleepAverage,
-                      unit: `小時 · ${stats?.sleepCount || 0} 筆紀錄`,
+                      unit: `${stats?.sleepCount || 0} 筆紀錄`,
                       icon: Moon,
                     },
                     {
@@ -574,7 +575,9 @@ export function SelfApp({
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
-                        <p className="text-3xl font-semibold tabular-nums">
+                        <p
+                          className={`${label === "平均睡眠" ? "text-xl" : "text-3xl"} font-semibold tabular-nums`}
+                        >
                           {value}
                         </p>
                         <p className="mt-2 text-sm text-muted-foreground">

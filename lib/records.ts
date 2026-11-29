@@ -104,6 +104,10 @@ export function dayKey(value: Date | string) {
   const d = new Date(value);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+export function formatSleepDuration(hours: number) {
+  const minutes = Math.round(hours * 60);
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")} 小時 ${String(minutes % 60).padStart(2, "0")} 分鐘`;
+}
 export function summary(record: EntryInput) {
   switch (record.kind) {
     case "mood":
@@ -111,7 +115,7 @@ export function summary(record: EntryInput) {
     case "diet":
       return `${meals[record.data.meal]} · 食慾 ${record.data.appetite} / 10 分`;
     case "sleep":
-      return `${((new Date(record.data.wakeAt).getTime() - new Date(record.data.bedtime).getTime()) / 3600000).toFixed(1)} 小時 · ${qualities[record.data.quality - 1]}`;
+      return `${formatSleepDuration((new Date(record.data.wakeAt).getTime() - new Date(record.data.bedtime).getTime()) / 3600000)} · ${qualities[record.data.quality - 1]}`;
     case "body":
       return `${metrics[record.data.metric]} ${record.data.value} ${record.data.unit}`;
     case "medication":
