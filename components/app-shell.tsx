@@ -52,6 +52,7 @@ import { toast } from "@/components/ui/toast";
 import { AuthContext, type User } from "./auth-context";
 import { Login } from "./login";
 import { PageSkeleton } from "./page-skeleton";
+import { SiteFooter } from "./site-footer";
 const navigation = [
   { href: "/", label: "狀態總覽", icon: LayoutDashboard },
   ...kinds.map((kind) => ({
@@ -185,6 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           {checking ? <PageSkeleton /> : children}
+          <SiteFooter />
         </SidebarInset>
       </SidebarProvider>
     </AuthContext.Provider>

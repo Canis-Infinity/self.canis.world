@@ -22,6 +22,7 @@ export function RecordPagination({
   pageSize,
   onChange,
   onPageSizeChange,
+  label = "紀錄分頁",
 }: {
   page: number;
   pages: number;
@@ -29,6 +30,7 @@ export function RecordPagination({
   pageSize: number;
   onChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
+  label?: string;
 }) {
   if (!total) return null;
   const numbers = [...new Set([1, page - 1, page, page + 1, pages])]
@@ -69,7 +71,7 @@ export function RecordPagination({
         {total} 筆
       </p>
       {pages > 1 && (
-        <Pagination aria-label="紀錄分頁" className="mx-0 w-auto max-w-full">
+        <Pagination aria-label={label} className="mx-0 w-auto max-w-full">
           <PaginationContent className="flex-wrap justify-center">
             <PaginationItem>
               <PaginationPrevious

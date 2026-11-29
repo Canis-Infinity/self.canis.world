@@ -80,6 +80,7 @@ import {
   type Entry,
 } from "@/lib/records";
 import { ReportExport } from "./report-export";
+import { ReportSection } from "./report-section";
 import { MoodTrend, type TrendPeriod } from "./mood-trend";
 import { ImageGallery } from "./image-gallery";
 import { RecordContent } from "./record-content";
@@ -122,6 +123,7 @@ export function SelfApp({
   const [revision, setRevision] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [reportFilterRevision, setReportFilterRevision] = useState(0);
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [includeImages, setIncludeImages] = useState(false);
   const [month, setMonth] = useState(
@@ -153,6 +155,7 @@ export function SelfApp({
     setSearch(query.trim());
     setSortOrder(draftSortOrder);
     setPage(1);
+    setReportFilterRevision((value) => value + 1);
   }
   function resetFilters() {
     const range = defaultRange(reportDate);
@@ -165,6 +168,7 @@ export function SelfApp({
     setDraftSortOrder("desc");
     setSortOrder("desc");
     setPage(1);
+    setReportFilterRevision((value) => value + 1);
   }
   const params = useMemo(() => {
     const start =
@@ -202,7 +206,7 @@ export function SelfApp({
           today.setHours(0, 0, 0, 0);
           const extras = new URLSearchParams({
             page: String(page),
-            limit: String(pageSize),
+            limit: String(view === "report" ? 1 : pageSize),
             ...(view === "dashboard" || view === "report"
               ? {
                   stats: "1",
@@ -680,40 +684,18 @@ export function SelfApp({
                   筆紀錄。這份摘要僅整理你填寫的內容，方便回診討論。
                 </p>
 
-                {filtered.length
+                {total
                   ? kinds
-                      .filter((k) => k !== "appointment")
-                      .map((k) => {
-                        const group = filtered.filter((r) => r.kind === k);
-                        const SectionIcon = categories[k].icon;
-                        return (
-                          <section
-                            key={k}
-                            data-record-kind={k}
-                            className={`report-section space-y-4 ${!group.length ? "print:hidden" : ""}`}
-                          >
-                            <h2 className="flex items-center gap-2 text-xl font-semibold">
-                              <SectionIcon
-                                className="size-4"
-                                aria-hidden="true"
-                              />
-                              {categories[k].label}{" "}
-                              <span className="text-sm font-normal text-muted-foreground">
-                                {group.length} 筆{!exportRecords && "（本頁）"}
-                              </span>
-                            </h2>
-                            {group.length ? (
-                              group.map((r) => recordCard(r, true))
-                            ) : (
-                              <p className="text-sm text-muted-foreground">
-                                {exportRecords
-                                  ? "此期間無紀錄。"
-                                  : "本頁無此類紀錄。"}
-                              </p>
-                            )}
-                          </section>
-                        );
-                      })
+                      .filter((kind) => kind !== "appointment")
+                      .map((kind) => (
+                        <ReportSection
+                          key={`${kind}:${params}:${reportFilterRevision}`}
+                          kind={kind}
+                          params={params}
+                          exportRecords={exportRecords}
+                          renderRecord={(record) => recordCard(record, true)}
+                        />
+                      ))
                   : empty()}
               </>
             )}
@@ -731,7 +713,7 @@ export function SelfApp({
                   </div>
                 </>
               )}
-            {view !== "appointment" && !exportRecords && (
+            {view !== "appointment" && view !== "report" && !exportRecords && (
               <RecordPagination
                 page={page}
                 pages={pages}
@@ -746,9 +728,6 @@ export function SelfApp({
             )}
           </>
         )}
-        <footer className="border-t pt-5 text-sm text-muted-foreground print:hidden">
-          慢慢記錄，不必完美。時間依裝置時區顯示，資料儲存在你的私人帳號。
-        </footer>
       </div>
       {editor && (
         <EntryEditor
