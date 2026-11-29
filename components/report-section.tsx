@@ -12,11 +12,13 @@ export function ReportSection({
   params,
   exportRecords,
   renderRecord,
+  emptyState,
 }: {
   kind: Kind;
   params: string;
   exportRecords: Entry[] | null;
   renderRecord: (record: Entry) => ReactNode;
+  emptyState: ReactNode;
 }) {
   const { expire } = useAuth();
   const [page, setPage] = useState(1);
@@ -103,7 +105,7 @@ export function ReportSection({
           {records.length ? (
             records.map(renderRecord)
           ) : (
-            <p className="text-sm text-muted-foreground">此期間無紀錄。</p>
+            !exporting && emptyState
           )}
           {!exporting && (
             <RecordPagination

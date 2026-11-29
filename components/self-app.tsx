@@ -732,11 +732,16 @@ export function SelfApp({
                           className="print:mb-5 print:block"
                         >
                           <ReportSection
-                            key={`${kind}:${params}:${reportFilterRevision}`}
+                            key={`${kind}:${params}:${reportFilterRevision}:${revision}`}
                             kind={kind}
                             params={params}
                             exportRecords={exportRecords}
                             renderRecord={(record) => recordCard(record, true)}
+                            emptyState={empty(
+                              "這段時間還沒有紀錄",
+                              "從一筆簡單的記錄開始，讓回診時的回顧更容易。",
+                              kind,
+                            )}
                           />
                         </TabsContent>
                       ))}
