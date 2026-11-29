@@ -14,35 +14,34 @@ export function SiteFooter() {
   }
   return (
     <>
-      <footer className="mx-auto mt-auto w-full max-w-6xl px-4 pt-4 pb-24 text-sm text-muted-foreground sm:px-6 md:pb-6 print:hidden">
-        <div className="flex flex-col gap-4 border-t pt-5 md:flex-row md:items-center md:justify-between">
+      <footer className="mx-auto mt-auto w-full max-w-6xl px-4 pt-4 pb-24 text-sm text-muted-foreground sm:px-6 print:hidden">
+        <div className="flex flex-col gap-2 border-t pt-4 md:flex-row md:items-center md:justify-between">
           <p>慢慢記錄，不必完美。</p>
-          <div className="flex flex-wrap items-center justify-between gap-3 md:justify-end">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 md:justify-end">
             <p>
               © 2026{" "}
               <a
                 href="https://link.canis.world/"
-                className="underline underline-offset-4 hover:text-foreground"
+                className="rounded-sm underline decoration-current/50 underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"
               >
                 Canis
               </a>
             </p>
-            <Button
+            <button
               type="button"
-              variant="outline"
-              className="min-h-11"
+              className="inline-flex min-h-11 items-center rounded-sm text-foreground underline decoration-current/50 underline-offset-4 transition-colors hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"
               onClick={scrollToTop}
             >
-              <ArrowUp />
               回到最上方
-            </Button>
+            </button>
           </div>
         </div>
       </footer>
       <Button
         type="button"
         size="icon"
-        className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 size-11 rounded-full shadow-lg md:hidden print:hidden"
+        variant="outline"
+        className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 size-11 rounded-full border-border bg-background text-foreground shadow-sm hover:bg-muted focus-visible:ring-foreground/20 sm:right-6 print:hidden"
         aria-label="回到最上方"
         onClick={scrollToTop}
       >
