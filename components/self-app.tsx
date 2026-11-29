@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -124,6 +125,7 @@ export function SelfApp({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [reportFilterRevision, setReportFilterRevision] = useState(0);
+  const [reportKind, setReportKind] = useState<Kind>("mood");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [includeImages, setIncludeImages] = useState(false);
   const [month, setMonth] = useState(
@@ -684,19 +686,64 @@ export function SelfApp({
                   筆紀錄。這份摘要僅整理你填寫的內容，方便回診討論。
                 </p>
 
-                {total
-                  ? kinds
+                {total ? (
+                  <Tabs
+                    value={reportKind}
+                    onValueChange={(value) => {
+                      if (kinds.includes(value as Kind))
+                        setReportKind(value as Kind);
+                    }}
+                    className="min-w-0 gap-6 print:block"
+                  >
+                    <div
+                      className={`${exportRecords ? "hidden" : ""} min-w-0 overflow-x-auto border-b pb-1 print:hidden`}
+                    >
+                      <TabsList
+                        variant="line"
+                        aria-label="回診摘要分類"
+                        className="min-w-max justify-start"
+                      >
+                        {kinds
+                          .filter((kind) => kind !== "appointment")
+                          .map((kind) => {
+                            const Icon = categories[kind].icon;
+                            return (
+                              <TabsTrigger
+                                key={kind}
+                                value={kind}
+                                className="px-3"
+                              >
+                                <Icon aria-hidden="true" />
+                                {categories[kind].label}
+                              </TabsTrigger>
+                            );
+                          })}
+                      </TabsList>
+                    </div>
+                    {kinds
                       .filter((kind) => kind !== "appointment")
                       .map((kind) => (
-                        <ReportSection
-                          key={`${kind}:${params}:${reportFilterRevision}`}
-                          kind={kind}
-                          params={params}
-                          exportRecords={exportRecords}
-                          renderRecord={(record) => recordCard(record, true)}
-                        />
-                      ))
-                  : empty()}
+                        <TabsContent
+                          key={kind}
+                          value={kind}
+                          keepMounted
+                          hidden={!exportRecords && reportKind !== kind}
+                          inert={!exportRecords && reportKind !== kind}
+                          className="print:mb-5 print:block"
+                        >
+                          <ReportSection
+                            key={`${kind}:${params}:${reportFilterRevision}`}
+                            kind={kind}
+                            params={params}
+                            exportRecords={exportRecords}
+                            renderRecord={(record) => recordCard(record, true)}
+                          />
+                        </TabsContent>
+                      ))}
+                  </Tabs>
+                ) : (
+                  empty()
+                )}
               </>
             )}
             {view !== "dashboard" &&
