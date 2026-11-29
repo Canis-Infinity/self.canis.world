@@ -102,11 +102,9 @@ export function ReportSection({
         </div>
       ) : (
         <>
-          {records.length ? (
-            records.map(renderRecord)
-          ) : (
-            !exporting && emptyState
-          )}
+          {records.length
+            ? records.map(renderRecord)
+            : !exporting && emptyState}
           {!exporting && (
             <RecordPagination
               label={`${categories[kind].label}分頁`}
