@@ -66,7 +66,9 @@ export function ReportSection({
       aria-busy={!exporting && loading}
       className={`report-section space-y-4 ${!records.length ? "print:hidden" : ""}`}
     >
-      <h2 className="flex items-center gap-2 text-xl font-semibold">
+      <h2
+        className={`${exporting ? "flex" : "hidden print:flex"} items-center gap-2 text-xl font-semibold`}
+      >
         <Icon className="size-4" aria-hidden="true" />
         {categories[kind].label}
         {(exporting || (!loading && !error)) && (
@@ -75,6 +77,11 @@ export function ReportSection({
           </span>
         )}
       </h2>
+      {!exporting && !loading && !error && (
+        <p className="text-sm text-muted-foreground print:hidden">
+          共 {total} 筆
+        </p>
+      )}
       {!exporting && loading ? (
         <p role="status" className="text-sm text-muted-foreground">
           載入中…
