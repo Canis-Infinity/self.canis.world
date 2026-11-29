@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
   const pathname = usePathname();
-  const { setTheme, resolvedTheme } = useTheme();
+  const { setTheme, resolvedTheme, forcedTheme } = useTheme();
   const [themeReady, setThemeReady] = useState(false);
   useEffect(() => setThemeReady(true), []);
   const expire = useCallback(() => setUser(null), []);
@@ -152,7 +152,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Button variant="ghost" size="icon" aria-label="切換外觀" />
                   }
                 >
-                  {themeReady && resolvedTheme === "dark" ? <Moon /> : <Sun />}
+                  {themeReady && (forcedTheme || resolvedTheme) === "dark" ? (
+                    <Moon />
+                  ) : (
+                    <Sun />
+                  )}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => setTheme("light")}>
