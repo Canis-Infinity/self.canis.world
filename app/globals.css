@@ -230,6 +230,7 @@
   }
   #main .record-card.border-l-4 {
     border: 0.6mm solid var(--record-score-color);
+    border-left-width: 3mm;
     background: color-mix(in srgb, var(--record-score-color) 5%, white) !important;
   }
   .record-indicators {
