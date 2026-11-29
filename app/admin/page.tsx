@@ -87,6 +87,8 @@ export default function Page() {
   }, [currentUser?.role, refreshTick, reload]);
   const [filter, setFilter] = useState("pending");
   const [query, setQuery] = useState("");
+  const [draftFilter, setDraftFilter] = useState("pending");
+  const [draftQuery, setDraftQuery] = useState("");
   const [actionOpen, setActionOpen] = useState(false);
   const [action, setAction, actionKey] = useDialogState<Action>();
   const [pending, setPending] = useState(false);
@@ -173,11 +175,18 @@ export default function Page() {
           </div>
         ))}
       </div>
-      <div className="mb-4 flex items-center gap-2">
+      <form
+        className="mb-4 flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setFilter(draftFilter);
+          setQuery(draftQuery.trim());
+        }}
+      >
         <InputGroup className="min-w-0 flex-1">
           <InputGroupInput
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            value={draftQuery}
+            onChange={(event) => setDraftQuery(event.target.value)}
             aria-label="搜尋帳號"
             placeholder="搜尋名稱或電子郵件"
           />
@@ -187,8 +196,8 @@ export default function Page() {
         </InputGroup>
         <AppSelect
           label="帳號狀態"
-          value={filter}
-          onValueChange={setFilter}
+          value={draftFilter}
+          onValueChange={setDraftFilter}
           options={[
             { value: "all", label: "全部帳號" },
             ...Object.entries(statusLabels).map(([value, label]) => ({
@@ -197,7 +206,22 @@ export default function Page() {
             })),
           ]}
         />
-      </div>
+        <div className="flex w-full justify-end gap-2 sm:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setDraftFilter("pending");
+              setFilter("pending");
+              setDraftQuery("");
+              setQuery("");
+            }}
+          >
+            重設
+          </Button>
+          <Button type="submit">套用</Button>
+        </div>
+      </form>
       {!visible.length ? (
         <Empty className="border border-dashed py-12">
           <EmptyHeader>

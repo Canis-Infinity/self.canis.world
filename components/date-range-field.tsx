@@ -37,6 +37,7 @@ export function DateRangeField({
         <PopoverTrigger
           render={
             <Button
+              type="button"
               id={id}
               variant="outline"
               className="min-w-0 justify-start px-2.5 font-normal"

@@ -78,6 +78,13 @@ import { RecordContent } from "./record-content";
 import { EntryEditor } from "./entry-editor";
 import { DateRangeField } from "./date-range-field";
 type View = "dashboard" | "report" | Kind;
+function defaultRange(reportDate?: string) {
+  const to = reportDate ? new Date(`${reportDate}T12:00:00`) : new Date();
+  const from = new Date(to);
+  from.setDate(from.getDate() - 29);
+  from.setHours(0, 0, 0, 0);
+  return { from, to };
+}
 export function SelfApp({
   view = "dashboard",
   reportDate,
@@ -97,15 +104,12 @@ export function SelfApp({
   const [deleting, setDeleting] = useState<Entry | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [query, setQuery] = useState("");
-  const [from, setFrom] = useState(() => {
-    const date = reportDate ? new Date(`${reportDate}T12:00:00`) : new Date();
-    date.setDate(date.getDate() - 29);
-    date.setHours(0, 0, 0, 0);
-    return date;
-  });
-  const [to, setTo] = useState(() =>
-    reportDate ? new Date(`${reportDate}T12:00:00`) : new Date(),
-  );
+  const [initialRange] = useState(() => defaultRange(reportDate));
+  const [from, setFrom] = useState(initialRange.from);
+  const [to, setTo] = useState(initialRange.to);
+  const [draftFrom, setDraftFrom] = useState(initialRange.from);
+  const [draftTo, setDraftTo] = useState(initialRange.to);
+  const [draftSortOrder, setDraftSortOrder] = useState<"desc" | "asc">("desc");
   const [trendPeriod, setTrendPeriod] = useState<TrendPeriod>("day");
   const [revision, setRevision] = useState(0);
   const [page, setPage] = useState(1);
@@ -131,14 +135,29 @@ export function SelfApp({
   const [exportRecords, setExportRecords] = useState<Entry[] | null>(null);
   const requestId = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
-  useEffect(() => {
-    if (query === search) return;
-    const timer = setTimeout(() => {
-      setSearch(query);
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [query, search]);
+  const draftEnd = new Date(draftTo);
+  draftEnd.setHours(23, 59, 59, 999);
+  const validDraftRange = draftFrom <= draftEnd;
+  function applyFilters() {
+    if (!validDraftRange) return;
+    setFrom(draftFrom);
+    setTo(draftTo);
+    setSearch(query.trim());
+    setSortOrder(draftSortOrder);
+    setPage(1);
+  }
+  function resetFilters() {
+    const range = defaultRange(reportDate);
+    setDraftFrom(range.from);
+    setDraftTo(range.to);
+    setFrom(range.from);
+    setTo(range.to);
+    setQuery("");
+    setSearch("");
+    setDraftSortOrder("desc");
+    setSortOrder("desc");
+    setPage(1);
+  }
   const params = useMemo(() => {
     const start =
       view === "appointment"
@@ -389,7 +408,7 @@ export function SelfApp({
                   name={user?.name || ""}
                   from={from}
                   to={to}
-                  query={query}
+                  query={search}
                   sortOrder={sortOrder}
                   includeImages={includeImages}
                   onImagesChange={setIncludeImages}
@@ -428,16 +447,19 @@ export function SelfApp({
           </div>
         )}
         {view !== "appointment" && (
-          <div
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              applyFilters();
+            }}
             className={`grid min-w-0 items-end gap-4 rounded-xl border bg-background p-4 ${view === "report" ? "md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]" : "md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"} print:hidden`}
           >
             <DateRangeField
-              from={from}
-              to={to}
+              from={draftFrom}
+              to={draftTo}
               onChange={(start, end) => {
-                setFrom(start);
-                setTo(end);
-                setPage(1);
+                setDraftFrom(start);
+                setDraftTo(end);
               }}
             />
             <div className="relative min-w-0">
@@ -450,22 +472,22 @@ export function SelfApp({
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
-                  setPage(1);
                 }}
               />
             </div>
             {view === "report" && (
               <Select
-                value={sortOrder}
+                value={draftSortOrder}
                 onValueChange={(value) => {
                   if (value !== "asc" && value !== "desc") return;
-                  setSortOrder(value);
-                  setPage(1);
+                  setDraftSortOrder(value);
                 }}
               >
                 <SelectTrigger aria-label="紀錄時間排序" className="w-full">
                   <SelectValue>
-                    {sortOrder === "desc" ? "時間由新到舊" : "時間由舊到新"}
+                    {draftSortOrder === "desc"
+                      ? "時間由新到舊"
+                      : "時間由舊到新"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -474,9 +496,17 @@ export function SelfApp({
                 </SelectContent>
               </Select>
             )}
-          </div>
+            <div className="flex justify-end gap-2 md:col-span-full">
+              <Button type="button" variant="outline" onClick={resetFilters}>
+                重設
+              </Button>
+              <Button type="submit" disabled={!validDraftRange}>
+                套用
+              </Button>
+            </div>
+          </form>
         )}
-        {!validRange && view !== "appointment" && (
+        {!validDraftRange && view !== "appointment" && (
           <p role="alert" className="text-destructive">
             開始日期不可晚於結束日期。
           </p>
@@ -503,7 +533,7 @@ export function SelfApp({
                 <div className="report-meta hidden print:block">
                   <p>
                     {user?.name} · {dayKey(from)} 至 {dayKey(to)} ·{" "}
-                    {filtered.length} 筆{query && ` · 搜尋：${query}`}
+                    {filtered.length} 筆{search && ` · 搜尋：${search}`}
                   </p>
                 </div>
                 <div className="report-stats grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
