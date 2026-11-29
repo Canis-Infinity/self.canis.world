@@ -15,11 +15,9 @@ export function SiteFooter() {
   return (
     <>
       <footer className="mx-auto mt-auto w-full max-w-6xl px-4 pt-4 pb-24 text-sm text-muted-foreground sm:px-6 md:pb-6 print:hidden">
-        <div className="space-y-4 border-t pt-5">
-          <p>
-            慢慢記錄，不必完美。時間依裝置時區顯示，資料儲存在你的私人帳號。
-          </p>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-4 border-t pt-5 md:flex-row md:items-center md:justify-between">
+          <p>慢慢記錄，不必完美。</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 md:justify-end">
             <p>
               © 2026{" "}
               <a
@@ -32,7 +30,7 @@ export function SiteFooter() {
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 md:hidden"
+              className="min-h-11"
               onClick={scrollToTop}
             >
               <ArrowUp />
