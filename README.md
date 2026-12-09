@@ -100,7 +100,7 @@ Compose 使用 Node 24，安裝後建置再啟動。對外 port 7347，預設 ba
 在現有 HTTPS Nginx vhost 中，使用下列反向代理設定；憑證設定沿用你的伺服器：
 
 ```nginx
-client_max_body_size 6m;
+client_max_body_size 20m;
 location / {
     proxy_pass http://127.0.0.1:7347;
     proxy_set_header Host $host;
@@ -144,6 +144,8 @@ UI 測試可使用獨立暫存 MongoDB：在 backend 設定 `SELF_E2E=1` 後執�
 - PDF 與列印的心情、食慾紀錄卡保留 1mm 左側色條，其餘三邊使用 0.25mm 彩色邊框，搭配 2% 同色系淡背景，保留分數對應顏色與文字對比。
 
 PDF 匯出需先部署 backend 最新版本，執行 `docker compose up -d --build --force-recreate` 安裝 Chromium 與繁體中文字型；再更新 self。PDF API 需登入，僅可讀取本人附件，不連線至外部網站，報表不落地保存。
+
+PDF 匯出的 JSON 請求上限為 20 MB，Next.js 代理、backend 與 Nginx 需同步設定。附件由 backend 讀取，產出的 PDF 不受此請求上限限制；單張圖片上傳仍為 5 MB。
 
 - 總覽、各類紀錄與回診摘要預設每頁 10 筆，可選 10／20／50／100 筆，切換時回到第一頁，使用原生 shadcn/ui Pagination 與後端篩選。統計涵蓋完整區間；PDF／JSON／列印會在確認匯出時讀取完整篩選結果。月曆只取畫面日期範圍，CRUD 保留月份。
 - 一般紀錄標題固定、不顯示標題欄位；新回診預設「身心科回診」。新增飲食紀錄：餐別（早餐／午餐／晚餐／點心／飲料）、吃了或喝了什麼、食慾、備註與選填圖片；舊飲料欄位內容保留。

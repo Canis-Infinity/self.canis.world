@@ -46,7 +46,7 @@ async function proxy(
       path.join("/") === "images"
         ? 6 * 1024 * 1024
         : path.join("/") === "report-pdf"
-          ? 2 * 1024 * 1024
+          ? 20 * 1024 * 1024
           : 128 * 1024;
     if (Number(request.headers.get("content-length")) > max)
       return Response.json({ message: "資料過大" }, { status: 413 });
