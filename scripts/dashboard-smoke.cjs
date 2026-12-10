@@ -195,12 +195,25 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
           .length >= 6,
     );
     assert.equal(
+      await page.$$eval(".recharts-reference-dot", (els) => els.length),
+      0,
+      "no detached extrema dots",
+    );
+    assert.equal(
       await page.$$eval(
-        ".recharts-reference-dot, .recharts-area",
+        '[aria-label="心情趨勢圖"] .recharts-area',
+        (els) => els.length,
+      ),
+      1,
+      "mood shows a min/max band",
+    );
+    assert.equal(
+      await page.$$eval(
+        '[aria-label="睡眠時長趨勢圖"] .recharts-area',
         (els) => els.length,
       ),
       0,
-      "no detached extrema dots or range areas",
+      "sleep bars have no background band",
     );
     const headings = await page.$$eval('[data-slot="card-title"]', (els) =>
       els.map((e) => e.textContent),

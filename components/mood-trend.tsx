@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { endOfDay, startOfDay, addDays } from "date-fns";
 import {
+  Area,
   Bar,
   CartesianGrid,
   ComposedChart,
@@ -177,7 +178,16 @@ function MetricChart({
   const stats = summarize(metric.samples);
   if (!stats) return null;
   const color = metric.key === "appetite" ? colors.teal : colors.blue;
+  const hasRange =
+    ["mood", "appetite", "quality"].includes(metric.key) &&
+    data.some(
+      (point) =>
+        point.minimum != null &&
+        point.maximum != null &&
+        point.minimum < point.maximum,
+    );
   const config = {
+    range: { label: "最低–最高範圍", color },
     average: { label: "平均", color },
   };
   return (
@@ -186,7 +196,7 @@ function MetricChart({
       description={
         metric.key === "quality"
           ? "5 分制 · 僅顯示有紀錄的時段，未記錄不代表沒睡覺"
-          : `${metric.max === 10 ? "10 分制" : metric.unit} · 各時段平均`
+          : `${metric.max === 10 ? "10 分制" : metric.unit} · ${hasRange ? "平均與最低–最高範圍" : "各時段平均"}`
       }
     >
       {!stats ? (
@@ -228,6 +238,20 @@ function MetricChart({
                 }
               />
               <ChartLegend content={<ChartLegendContent />} />
+              {hasRange && (
+                <Area
+                  dataKey="range"
+                  type="linear"
+                  stroke="none"
+                  fill={color}
+                  fillOpacity={0.16}
+                  dot={false}
+                  activeDot={false}
+                  tooltipType="none"
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              )}
               {metric.key === "sleep" ? (
                 <Bar
                   dataKey="average"
