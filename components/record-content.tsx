@@ -136,7 +136,9 @@ export function RecordContent({ record: r }: { record: Entry }) {
               style={badgeStyle(color)}
             >
               <span className="font-normal">{label}</span>
-              <span className="font-semibold tabular-nums">{value}</span>
+              <span className="font-semibold tabular-nums">
+                {typeof value === "number" ? `${value} / 10` : value}
+              </span>
             </Badge>
           ))}
         </div>
@@ -148,7 +150,7 @@ export function RecordContent({ record: r }: { record: Entry }) {
               className={`h-auto px-2.5 py-1 ${badgeTone(score).classes}`}
               style={badgeStyle(badgeTone(score))}
             >
-              食慾 {score}
+              食慾 {score} / 10
             </Badge>
           )}
           {headline && (

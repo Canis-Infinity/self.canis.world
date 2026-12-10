@@ -547,7 +547,7 @@ export function SelfApp({
           <ContentSkeleton view={view} />
         ) : (
           <>
-            {(view === "dashboard" || view === "report") && (
+            {view === "report" && (
               <>
                 <div className="report-meta hidden print:block">
                   <p>
@@ -565,7 +565,7 @@ export function SelfApp({
                     },
                     {
                       label: "平均心情",
-                      value: moodAverage,
+                      value: moodAverage === "—" ? "—" : `${moodAverage} / 10`,
                       unit: `${stats?.moodCount || 0} 筆紀錄`,
                       icon: Heart,
                     },
@@ -577,7 +577,10 @@ export function SelfApp({
                     },
                     {
                       label: "平均食慾",
-                      value: appetiteAverage,
+                      value:
+                        appetiteAverage === "—"
+                          ? "—"
+                          : `${appetiteAverage} / 10`,
                       unit: `${stats?.appetiteCount || 0} 筆紀錄`,
                       icon: Utensils,
                     },
@@ -609,7 +612,7 @@ export function SelfApp({
             )}
             {view === "dashboard" && (
               <>
-                <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+                <div className="space-y-5">
                   <MoodTrend
                     rangeFrom={from}
                     rangeTo={to}

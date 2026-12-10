@@ -69,37 +69,18 @@ export function ContentSkeleton({
       ) : (
         <>
           <StatsSkeleton />
-          <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
-            <Card>
-              <CardHeader>
-                <Skeleton className="h-5 w-36" />
-                <Skeleton className="mt-2 h-4 w-52" />
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="flex justify-end gap-2">
-                  <Skeleton className="h-8 w-12" />
-                  <Skeleton className="h-8 w-8" />
-                  <Skeleton className="h-8 w-8" />
-                </div>
-                <Skeleton className="h-64 w-full" />
-                <div className="flex justify-center gap-4">
-                  {Array.from({ length: 4 }, (_, i) => (
-                    <Skeleton key={i} className="h-4 w-12" />
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <Skeleton className="h-5 w-32" />
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <Skeleton className="h-7 w-44" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-9 w-36" />
-              </CardContent>
-            </Card>
+          <div className="grid gap-5 lg:grid-cols-2">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Card key={i}>
+                <CardHeader>
+                  <Skeleton className="h-5 w-36" />
+                  <Skeleton className="h-4 w-52" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-64 w-full" />
+                </CardContent>
+              </Card>
+            ))}
           </div>
           <div className="flex items-center justify-between">
             <Skeleton className="h-6 w-32" />

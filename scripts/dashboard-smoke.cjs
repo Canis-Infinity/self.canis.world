@@ -1,0 +1,224 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const puppeteer = require("../../backend/node_modules/puppeteer-core");
+(async () => {
+  const browser = await puppeteer.launch({
+    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    headless: true,
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1440, height: 1100 });
+    await page.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+    ]);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    let mode = "normal",
+      requests = 0;
+    const entries = [];
+    let id = 0;
+    const add = (kind, data, d, h = 12) =>
+      entries.push({
+        id: String(++id),
+        version: 1,
+        kind,
+        data,
+        occurredAt: new Date(
+          new Date().getFullYear(),
+          new Date().getMonth(),
+          new Date().getDate() - d,
+          h,
+        ).toISOString(),
+        title: "測試紀錄",
+        note: "",
+        images: [],
+      });
+    for (let d = 25; d >= 0; d--) {
+      if (d === 7) continue;
+      add(
+        "mood",
+        {
+          score: 3 + (d % 7),
+          scale: 10,
+          selfHarmUrge: d === 4 ? 9 : d % 3,
+          suicideUrge: d % 4,
+          selfHarmed: d === 4,
+          emotions: "平靜",
+          trigger: "",
+        },
+        d,
+      );
+      add(
+        "mood",
+        {
+          score: 8,
+          scale: 10,
+          selfHarmUrge: 0,
+          suicideUrge: 0,
+          emotions: "",
+          trigger: "",
+        },
+        d,
+        21,
+      );
+      add("diet", { meal: "lunch", appetite: 4 + (d % 6), food: "午餐" }, d);
+      const wake = new Date();
+      wake.setDate(wake.getDate() - d);
+      wake.setHours(7, 0, 0, 0);
+      const bed = new Date(wake.getTime() - (5 + (d % 5)) * 3600000);
+      add(
+        "sleep",
+        {
+          bedtime: bed.toISOString(),
+          wakeAt: wake.toISOString(),
+          quality: 3 + (d % 3),
+        },
+        d,
+      );
+      add(
+        "medication",
+        {
+          period: "morning",
+          status: d % 3 ? "taken" : "skipped",
+          reaction: "",
+        },
+        d,
+      );
+      add("body", { metric: "weight", value: 60 + d / 10, unit: "kg" }, d);
+    }
+    await page.setRequestInterception(true);
+    page.on("request", (r) => {
+      const u = new URL(r.url());
+      if (!u.pathname.startsWith("/api/self/")) return r.continue();
+      if (u.pathname.endsWith("/auth/me"))
+        return r.respond({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            user: { name: "測試使用者", email: "test@example.test" },
+          }),
+        });
+      if (u.pathname.endsWith("/entries")) {
+        requests++;
+        const limit = Number(u.searchParams.get("limit")),
+          p = Number(u.searchParams.get("page"));
+        let rows = mode === "empty" ? [] : entries;
+        const from = u.searchParams.get("from"),
+          to = u.searchParams.get("to");
+        rows = rows.filter(
+          (e) => (!from || e.occurredAt >= from) && (!to || e.occurredAt <= to),
+        );
+        return r.respond({
+          status: mode === "error" && limit === 100 ? 500 : 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            entries: rows.slice((p - 1) * limit, p * limit),
+            total: rows.length,
+            page: p,
+            pages: Math.ceil(rows.length / limit),
+            stats: { days: 25, nextVisit: null },
+          }),
+        });
+      }
+      return r.respond({
+        status: 200,
+        contentType: "application/json",
+        body: "{}",
+      });
+    });
+    await page.goto("http://127.0.0.1:17347/", { waitUntil: "networkidle0" });
+    await page.waitForFunction(() =>
+      document.body.innerText.includes("心情與食慾波動"),
+    );
+    assert.ok(requests >= 3, "loads more than 100 records across pages");
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+    const out = path.join(os.tmpdir(), "self-dashboard-qa");
+    fs.mkdirSync(out, { recursive: true });
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll("[data-slot=chart] .recharts-surface")
+          .length >= 9,
+    );
+    await page.screenshot({
+      path: path.join(out, "desktop.png"),
+      fullPage: true,
+    });
+    await page.evaluate(() =>
+      [...document.querySelectorAll("button")]
+        .find((b) => b.textContent.startsWith("最高"))
+        ?.click(),
+    );
+    await page.waitForSelector('[role="dialog"]');
+    assert.match(
+      await page.$eval('[role="dialog"]', (e) => e.textContent),
+      /對應紀錄/,
+    );
+    await page.keyboard.press("Escape");
+    const before = requests;
+    await page.evaluate(() =>
+      [...document.querySelectorAll('[role="tab"]')]
+        .find((b) => b.textContent === "週")
+        ?.click(),
+    );
+    await page.waitForFunction(() =>
+      document.body.innerText.includes("每週（日開始）"),
+    );
+    assert.equal(requests, before, "aggregation does not reload data");
+    await page.setViewport({ width: 390, height: 844 });
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("[data-slot=chart]")].every(
+        (e) => e.clientWidth < 390,
+      ),
+    );
+    await page.screenshot({
+      path: path.join(out, "mobile.png"),
+      fullPage: true,
+    });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+      "no mobile page overflow",
+    );
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await page.screenshot({ path: path.join(out, "dark.png"), fullPage: true });
+    mode = "empty";
+    await page.reload({ waitUntil: "networkidle0" });
+    await page.waitForFunction(() =>
+      document.body.innerText.includes("這段時間尚無紀錄"),
+    );
+    mode = "error";
+    await page.reload({ waitUntil: "networkidle0" });
+    await page.waitForFunction(() =>
+      document.body.innerText.includes("暫時無法讀取圖表"),
+    );
+    mode = "normal";
+    await page.evaluate(() =>
+      [...document.querySelectorAll("button")]
+        .find((b) => b.textContent === "重新載入")
+        ?.click(),
+    );
+    await page.waitForFunction(() =>
+      document.body.innerText.includes("心情與食慾波動"),
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      "Dashboard smoke passed: full pagination, desktop/mobile, dialog, period, empty, error/retry, no runtime errors. Screenshots:",
+      out,
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

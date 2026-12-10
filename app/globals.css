@@ -231,7 +231,11 @@
   #main .record-card.border-l-4 {
     border: 0.25mm solid var(--record-score-color);
     border-left-width: 1mm;
-    background: color-mix(in srgb, var(--record-score-color) 2%, white) !important;
+    background: color-mix(
+      in srgb,
+      var(--record-score-color) 2%,
+      white
+    ) !important;
   }
   .record-indicators {
     gap: 2mm;

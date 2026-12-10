@@ -1,6 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
-import { format, startOfDay, endOfDay, isSameDay } from "date-fns";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { endOfDay, startOfDay } from "date-fns";
+import {
+  Area,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceDot,
+  XAxis,
+  YAxis,
+} from "recharts";
 import {
   Card,
   CardHeader,
@@ -9,40 +19,235 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   ChartLegend,
   ChartLegendContent,
-  type ChartConfig,
 } from "@/components/ui/chart";
+import { getEntries } from "@/lib/api";
 import {
-  ComposedChart,
-  Line,
-  Bar,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-} from "recharts";
-export type TrendPeriod = "day" | "week" | "month";
-type Point = {
-  key: string;
-  score: number | null;
-  selfHarm: number | null;
-  suicide: number | null;
-  appetite: number | null;
-  count: number;
+  dateLabel,
+  dayKey,
+  formatSleepDuration,
+  medicationPeriods,
+  type Entry,
+} from "@/lib/records";
+import {
+  buckets,
+  makeMetrics,
+  metricPoints,
+  summarize,
+  type Metric,
+  type Sample,
+  type TrendPeriod,
+} from "@/lib/trend-data";
+import { RecordContent } from "./record-content";
+export type { TrendPeriod } from "@/lib/trend-data";
+const colors = {
+  blue: "#3b82f6",
+  teal: "#14b8a6",
+  orange: "#f59e0b",
+  purple: "#a78bfa",
 };
-const config = {
-  score: { label: "情緒", color: "#3b82f6" },
-  selfHarm: { label: "自傷", color: "#f59e0b" },
-  suicide: { label: "自殺", color: "#f43f5e" },
-  appetite: { label: "食慾", color: "#14b8a6" },
-} satisfies ChartConfig;
+const scoreText = (n: number) => Number(n.toFixed(1)).toString();
+function valueText(m: Metric, n: number) {
+  return m.key === "sleep"
+    ? formatSleepDuration(n)
+    : `${scoreText(n)} ${m.unit}`;
+}
+function Panel({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
+function NoData() {
+  return (
+    <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+      這段時間尚無紀錄
+    </p>
+  );
+}
+function Extremes({
+  metric,
+  onInspect,
+}: {
+  metric: Metric;
+  onInspect: (s: Sample[]) => void;
+}) {
+  const stats = summarize(metric.samples);
+  if (!stats) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {(
+        [
+          ["最低", stats.min, stats.lows],
+          ["最高", stats.max, stats.highs],
+        ] as const
+      ).map(([label, value, samples]) => (
+        <Button
+          key={label}
+          variant="link"
+          className="h-auto max-w-full whitespace-normal p-0 text-xs text-muted-foreground"
+          onClick={() => onInspect([...samples])}
+        >
+          {label} {valueText(metric, value)} · {dateLabel(samples[0].at)}
+          {samples.length > 1 ? ` 等 ${samples.length} 筆` : ""}
+        </Button>
+      ))}
+    </div>
+  );
+}
+function MetricChart({
+  metric,
+  bucket,
+  onInspect,
+}: {
+  metric: Metric;
+  bucket: ReturnType<typeof buckets>;
+  onInspect: (s: Sample[]) => void;
+}) {
+  const data = metricPoints(metric, bucket);
+  const stats = summarize(metric.samples);
+  const color = metric.key === "appetite" ? colors.teal : colors.blue;
+  const config = {
+    average: { label: "平均", color },
+    range: { label: "最低–最高", color },
+  };
+  return (
+    <Panel
+      title={`${metric.label}${metric.key === "sleep" ? "" : "趨勢"}`}
+      description={`${metric.unit} · 平均與最低–最高範圍`}
+    >
+      {!stats ? (
+        <NoData />
+      ) : (
+        <>
+          <ChartContainer
+            config={config}
+            className="h-64 w-full"
+            aria-label={`${metric.label}趨勢圖`}
+          >
+            <ComposedChart
+              accessibilityLayer
+              data={data}
+              margin={{ top: 28, right: 24, left: -15 }}
+            >
+              <CartesianGrid vertical={false} />
+              <XAxis
+                dataKey="key"
+                tickLine={false}
+                axisLine={false}
+                minTickGap={32}
+                tickFormatter={(s) =>
+                  bucket.hourly ? s.slice(11) : s.slice(5)
+                }
+              />
+              <YAxis
+                domain={[metric.min ?? "auto", metric.max ?? "auto"]}
+                tickLine={false}
+                axisLine={false}
+              />
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    formatter={(value, name, item) => (
+                      <div className="flex w-full justify-between gap-4">
+                        <span>
+                          {config[name as keyof typeof config]?.label}
+                        </span>
+                        <span>
+                          {Array.isArray(value)
+                            ? value
+                                .map((v) => valueText(metric, Number(v)))
+                                .join(" – ")
+                            : valueText(metric, Number(value))}{" "}
+                          · {item.payload.count} 筆
+                        </span>
+                      </div>
+                    )}
+                  />
+                }
+              />
+              <ChartLegend content={<ChartLegendContent />} />
+              <Area
+                dataKey="range"
+                stroke="none"
+                fill={color}
+                fillOpacity={0.14}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+              {metric.key === "sleep" ? (
+                <Bar
+                  dataKey="average"
+                  fill={color}
+                  maxBarSize={24}
+                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
+                />
+              ) : (
+                <Line
+                  dataKey="average"
+                  stroke={color}
+                  strokeWidth={2}
+                  dot={{ r: 2 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              )}
+              <ReferenceDot
+                x={bucket.key(new Date(stats.highs[0].at))}
+                y={stats.max}
+                r={4}
+                fill={color}
+                stroke="var(--background)"
+                label={{
+                  value: `最高 ${valueText(metric, stats.max)}`,
+                  position: "top",
+                  fontSize: 10,
+                  fill: "var(--foreground)",
+                }}
+              />
+            </ComposedChart>
+          </ChartContainer>
+          <Extremes metric={metric} onInspect={onInspect} />
+        </>
+      )}
+    </Panel>
+  );
+}
 export function MoodTrend({
   rangeFrom,
   rangeTo,
@@ -58,42 +263,32 @@ export function MoodTrend({
   onPeriodChange: (value: TrendPeriod) => void;
   revision: number;
 }) {
-  const [points, setPoints] = useState<Point[]>([]),
-    [loading, setLoading] = useState(true),
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
-  const start = startOfDay(rangeFrom),
-    end = endOfDay(rangeTo);
-  const hourly = period === "day" && isSameDay(start, end);
-  const from = start.toISOString(),
-    to = end.toISOString();
+  const [inspect, setInspect] = useState<Sample[] | null>(null);
+  const [medPage, setMedPage] = useState(0);
+  const from = startOfDay(rangeFrom).toISOString(),
+    to = endOfDay(rangeTo).toISOString();
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
     setError(false);
-    const params = new URLSearchParams({
-      from,
-      to,
-      period,
-      q: search,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    });
-    api<{ points: Point[] }>(`/mood-trend?${params}`, { signal: abort.signal })
+    setInspect(null);
+    setMedPage(0);
+    getEntries(
+      abort.signal,
+      new URLSearchParams({
+        from,
+        to,
+        q: search,
+        kind: "journal",
+        sort: "asc",
+      }).toString(),
+    )
       .then((result) => {
-        if (!abort.signal.aborted)
-          setPoints(
-            result.points.map((point) => ({
-              ...point,
-              ...Object.fromEntries(
-                (["score", "selfHarm", "suicide", "appetite"] as const).map(
-                  (key) => [
-                    key,
-                    point[key] == null ? null : Number(point[key].toFixed(1)),
-                  ],
-                ),
-              ),
-            })),
-          );
+        if (!abort.signal.aborted) setEntries(result);
       })
       .catch(() => {
         if (!abort.signal.aborted) setError(true);
@@ -102,78 +297,173 @@ export function MoodTrend({
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => abort.abort();
-  }, [from, to, search, period, revision, retry]);
-  return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>狀態的變化</CardTitle>
-          <Tabs
-            value={period}
-            onValueChange={(value) => onPeriodChange(value as TrendPeriod)}
-          >
-            <TabsList variant="line" aria-label="狀態圖表期間">
-              {(
-                [
-                  ["day", "日"],
-                  ["week", "週"],
-                  ["month", "月"],
-                ] as const
-              ).map(([value, label]) => (
-                <TabsTrigger key={value} value={value}>
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+  }, [from, to, search, revision, retry]);
+  const metrics = useMemo(() => makeMetrics(entries), [entries]);
+  const bucket = useMemo(
+    () => buckets(new Date(from), new Date(to), period),
+    [from, to, period],
+  );
+  const daily = useMemo(
+    () =>
+      buckets(new Date(from), new Date(to), "day").hourly
+        ? [dayKey(from)]
+        : buckets(new Date(from), new Date(to), "day").keys,
+    [from, to],
+  );
+  const harm = metrics[1],
+    suicide = metrics[2];
+  const harmPoints = metricPoints(harm, bucket),
+    suicidePoints = metricPoints(suicide, bucket);
+  const riskData = harmPoints.map((p, i) => ({
+    key: p.key,
+    harm: p.peak,
+    suicide: suicidePoints[i].peak,
+  }));
+  const riskConfig = {
+    harm: { label: "自傷傾向峰值", color: colors.orange },
+    suicide: { label: "自殺傾向峰值", color: colors.purple },
+  };
+  const events = entries.filter(
+    (e) => e.kind === "mood" && (e.data.selfHarmed || e.data.suicideAttempted),
+  );
+  const distribution = Array.from({ length: 10 }, (_, i) => ({
+    key: String(i + 1),
+    mood: metrics[0].samples.filter((s) => s.value === i + 1).length,
+    appetite: metrics[4].samples.filter((s) => s.value === i + 1).length,
+  }));
+  const moodPoints = metricPoints(metrics[0], bucket);
+  const appetitePoints = metricPoints(metrics[4], bucket);
+  const medDays = daily.slice(medPage * 7, medPage * 7 + 7);
+  const behavior = (entry: Entry) =>
+    entry.kind === "mood"
+      ? [entry.data.selfHarmed && "自傷", entry.data.suicideAttempted && "自殺"]
+          .filter(Boolean)
+          .join("、")
+      : "";
+  if (loading)
+    return (
+      <div className="space-y-5" role="status" aria-label="正在讀取圖表">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-36" />
+          ))}
         </div>
-        <CardDescription>
-          {format(start, "yyyy/MM/dd")}
-          {!isSameDay(start, end) && ` – ${format(end, "yyyy/MM/dd")}`} ·{" "}
-          {hourly
-            ? "每小時"
-            : period === "day"
-              ? "每日"
+        <div className="grid gap-5 lg:grid-cols-2">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-80" />
+          ))}
+        </div>
+      </div>
+    );
+  if (error)
+    return (
+      <Panel title="暫時無法讀取圖表">
+        <Button variant="outline" onClick={() => setRetry((n) => n + 1)}>
+          重新載入
+        </Button>
+      </Panel>
+    );
+  return (
+    <section className="space-y-5" aria-label="狀態統計與圖表">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[metrics[0], harm, metrics[3], metrics[4]].map((m) => {
+          const s = summarize(m.samples);
+          return (
+            <Panel
+              key={m.key}
+              title={
+                m === harm
+                  ? "自傷傾向峰值"
+                  : `平均${m.label === "睡眠時長" ? "睡眠" : m.label}`
+              }
+            >
+              <p
+                className={`${m.key === "sleep" ? "text-xl" : "text-3xl"} font-semibold tabular-nums`}
+              >
+                {s ? valueText(m, m === harm ? s.max : s.average) : "未記錄"}
+              </p>
+              {s && (
+                <>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {s.count} 筆紀錄
+                  </p>
+                  <Extremes metric={m} onInspect={setInspect} />
+                </>
+              )}
+            </Panel>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold">狀態趨勢</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            已記錄 {new Set(entries.map((e) => dayKey(e.occurredAt))).size} 天 ·
+            完整篩選結果 ·{" "}
+            {bucket.hourly
+              ? "每小時"
               : period === "week"
-                ? "每週"
-                : "每月"}
-          平均分數 · 自傷、自殺為傾向分數
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <Skeleton className="h-64 w-full" />
-        ) : error ? (
-          <div className="flex h-64 flex-col items-center justify-center gap-3">
-            <p>暫時無法讀取狀態圖表</p>
-            <Button variant="outline" onClick={() => setRetry((n) => n + 1)}>
-              重新載入
-            </Button>
-          </div>
-        ) : points.length ? (
-          <>
+                ? "每週（日開始）"
+                : period === "month"
+                  ? "每月"
+                  : "每日"}
+            彙整
+          </p>
+        </div>
+        <Tabs
+          value={period}
+          onValueChange={(v) => onPeriodChange(v as TrendPeriod)}
+        >
+          <TabsList variant="line" aria-label="圖表彙整粒度">
+            {(
+              [
+                ["day", "日"],
+                ["week", "週"],
+                ["month", "月"],
+              ] as const
+            ).map(([v, l]) => (
+              <TabsTrigger key={v} value={v}>
+                {l}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        分數標示 / 10；睡眠品質為 / 5。空白代表未記錄，不當成
+        0。點選最低／最高的時間可查看原始紀錄。
+      </p>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <MetricChart
+          metric={metrics[0]}
+          bucket={bucket}
+          onInspect={setInspect}
+        />
+        <Panel
+          title="自傷與自殺傾向"
+          description="/ 10 · 顯示各時段最高值；底部圓點標記有行為紀錄的時段"
+        >
+          {!harm.samples.length && !suicide.samples.length ? (
+            <NoData />
+          ) : (
             <ChartContainer
-              config={config}
+              config={riskConfig}
               className="h-64 w-full"
-              aria-label="情緒、自傷、自殺、食慾趨勢圖"
+              aria-label="自傷與自殺傾向峰值圖"
             >
               <ComposedChart
                 accessibilityLayer
-                data={points}
-                margin={{ top: 12, right: 12, left: -20 }}
+                data={riskData}
+                margin={{ top: 28, right: 24, left: -15 }}
               >
                 <CartesianGrid vertical={false} />
                 <XAxis
                   dataKey="key"
                   tickLine={false}
                   axisLine={false}
-                  minTickGap={24}
-                  tickFormatter={(key: string) =>
-                    hourly
-                      ? `${key.slice(11)}:00`
-                      : period === "month"
-                        ? key.slice(0, 7).replace("-", "/")
-                        : key.slice(5).replace("-", "/")
+                  minTickGap={32}
+                  tickFormatter={(s) =>
+                    bucket.hourly ? s.slice(11) : s.slice(5)
                   }
                 />
                 <YAxis
@@ -185,67 +475,425 @@ export function MoodTrend({
                 <ChartTooltip
                   content={
                     <ChartTooltipContent
-                      labelFormatter={(key) =>
-                        String(key).replace("T", " ") + (hourly ? ":00" : "")
-                      }
+                      formatter={(value, name) => (
+                        <span>
+                          {riskConfig[name as keyof typeof riskConfig].label}：
+                          {scoreText(Number(value))} / 10
+                        </span>
+                      )}
                     />
                   }
                 />
                 <ChartLegend content={<ChartLegendContent />} />
-                <Bar
-                  dataKey="appetite"
-                  fill="var(--color-appetite)"
-                  fillOpacity={0.45}
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={28}
-                  isAnimationActive={false}
-                />
-                {(["score", "selfHarm", "suicide"] as const).map((key) => (
+                {[
+                  ...new Set(
+                    events.map((e) => bucket.key(new Date(e.occurredAt))),
+                  ),
+                ].map((key) => (
+                  <ReferenceDot
+                    key={`event-${key}`}
+                    x={key}
+                    y={0}
+                    r={5}
+                    fill="var(--background)"
+                    stroke="var(--foreground)"
+                  />
+                ))}
+                {[harm, suicide].map((metric, i) => {
+                  const stats = summarize(metric.samples);
+                  return (
+                    stats && (
+                      <ReferenceDot
+                        key={metric.key}
+                        x={bucket.key(new Date(stats.highs[0].at))}
+                        y={stats.max}
+                        r={4}
+                        fill={i === 0 ? colors.orange : colors.purple}
+                        stroke="var(--background)"
+                        label={{
+                          value: `${metric.label} ${stats.max} / 10`,
+                          position: i === 0 ? "top" : "bottom",
+                          fontSize: 10,
+                          fill: "var(--foreground)",
+                        }}
+                      />
+                    )
+                  );
+                })}
+                {(["harm", "suicide"] as const).map((key) => (
                   <Line
                     key={key}
                     dataKey={key}
-                    type="linear"
-                    stroke={`var(--color-${key})`}
+                    stroke={riskConfig[key].color}
                     strokeWidth={2}
                     dot={{ r: 3 }}
-                    activeDot={{ r: 5 }}
-                    connectNulls
+                    connectNulls={false}
                     isAnimationActive={false}
                   />
                 ))}
               </ComposedChart>
             </ChartContainer>
-            <p className="mt-2 text-xs text-muted-foreground">
-              僅統計篩選區間內的紀錄；未記錄不視為 0。週從星期日開始。
-            </p>
-            <div className="sr-only">
-              <table>
-                <caption>情緒、自傷、自殺、食慾平均分數與紀錄筆數</caption>
-                <tbody>
-                  {points.map((point) => (
-                    <tr key={point.key}>
-                      <th>{point.key}</th>
-                      {(
-                        ["score", "selfHarm", "suicide", "appetite"] as const
-                      ).map((key) => (
-                        <td key={key}>
-                          {config[key].label}：
-                          {point[key]?.toFixed(1) ?? "未記錄"}
-                        </td>
-                      ))}
-                      <td>{point.count} 筆</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          )}
+          {[harm, suicide].map((m) => (
+            <div key={m.key} className="mt-3">
+              <p className="text-xs font-medium">{m.label}</p>
+              <Extremes metric={m} onInspect={setInspect} />
             </div>
-          </>
-        ) : (
-          <p className="flex h-64 items-center justify-center text-muted-foreground">
-            這段時間還沒有情緒或飲食紀錄。
-          </p>
+          ))}
+          {events.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() =>
+                setInspect(
+                  events.map((record) => ({
+                    record,
+                    at: record.occurredAt,
+                    value: 0,
+                  })),
+                )
+              }
+            >
+              查看行為紀錄 · {events.length} 筆
+            </Button>
+          )}
+        </Panel>
+        <MetricChart
+          metric={metrics[3]}
+          bucket={bucket}
+          onInspect={setInspect}
+        />
+        <MetricChart
+          metric={metrics[4]}
+          bucket={bucket}
+          onInspect={setInspect}
+        />
+        <Panel
+          title="分數分布"
+          description="各分數的紀錄筆數 · 心情與食慾 / 10"
+        >
+          {!metrics[0].samples.length && !metrics[4].samples.length ? (
+            <NoData />
+          ) : (
+            <ChartContainer
+              config={{
+                mood: { label: "心情", color: colors.blue },
+                appetite: { label: "食慾", color: colors.teal },
+              }}
+              className="h-64 w-full"
+            >
+              <ComposedChart accessibilityLayer data={distribution}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="key" tickLine={false} axisLine={false} />
+                <YAxis allowDecimals={false} width={32} />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      labelFormatter={(v) => `${v} / 10`}
+                      formatter={(v, n) => (
+                        <span>
+                          {n === "mood" ? "心情" : "食慾"}：{v} 筆
+                        </span>
+                      )}
+                    />
+                  }
+                />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar
+                  dataKey="mood"
+                  fill={colors.blue}
+                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
+                />
+                <Bar
+                  dataKey="appetite"
+                  fill={colors.teal}
+                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
+                />
+              </ComposedChart>
+            </ChartContainer>
+          )}
+        </Panel>
+        <Panel
+          title="用藥紀錄"
+          description="依實際紀錄逐日呈現 · ✓ 已服用、− 未服用、— 未記錄"
+        >
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>時段</TableHead>
+                  {medDays.map((d) => (
+                    <TableHead key={d} className="text-center">
+                      {d.slice(5).replace("-", "/")}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Object.entries(medicationPeriods).map(([key, label]) => (
+                  <TableRow key={key}>
+                    <TableHead>{label}</TableHead>
+                    {medDays.map((d) => {
+                      const records = entries.filter(
+                        (e) =>
+                          e.kind === "medication" &&
+                          e.data.period === key &&
+                          dayKey(e.occurredAt) === d,
+                      );
+                      const taken = records.filter(
+                        (e) =>
+                          e.kind === "medication" && e.data.status === "taken",
+                      ).length;
+                      const skipped = records.length - taken;
+                      return (
+                        <TableCell key={d} className="text-center">
+                          {records.length ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-auto min-w-8 flex-col px-1 py-2"
+                              aria-label={`${d} ${label}，已服用 ${taken} 筆，未服用 ${skipped} 筆`}
+                              onClick={() =>
+                                setInspect(
+                                  records.map((record) => ({
+                                    record,
+                                    at: record.occurredAt,
+                                    value: 0,
+                                  })),
+                                )
+                              }
+                            >
+                              {taken > 0 && (
+                                <span className="text-emerald-700 dark:text-emerald-400">
+                                  ✓{taken > 1 ? taken : ""}
+                                </span>
+                              )}
+                              {skipped > 0 && (
+                                <span className="text-amber-700 dark:text-amber-400">
+                                  −{skipped > 1 ? skipped : ""}
+                                </span>
+                              )}
+                            </Button>
+                          ) : (
+                            <span
+                              className="text-muted-foreground"
+                              aria-label="未記錄"
+                            >
+                              —
+                            </span>
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={medPage === 0}
+              onClick={() => setMedPage((p) => p - 1)}
+            >
+              前 7 天
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              {medPage + 1} / {Math.ceil(daily.length / 7)}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={(medPage + 1) * 7 >= daily.length}
+              onClick={() => setMedPage((p) => p + 1)}
+            >
+              後 7 天
+            </Button>
+          </div>
+        </Panel>
+        <Panel
+          title="心情與食慾波動"
+          description="各時段最高減最低 · 單筆紀錄的差值為 0"
+        >
+          <ChartContainer
+            config={{
+              mood: { label: "心情落差", color: colors.blue },
+              appetite: { label: "食慾落差", color: colors.teal },
+            }}
+            className="h-64 w-full"
+          >
+            <ComposedChart
+              accessibilityLayer
+              data={moodPoints.map((p, i) => ({
+                key: p.key,
+                mood: p.spread,
+                appetite: appetitePoints[i].spread,
+              }))}
+            >
+              <CartesianGrid vertical={false} />
+              <XAxis
+                dataKey="key"
+                minTickGap={32}
+                tickFormatter={(s) =>
+                  bucket.hourly ? s.slice(11) : s.slice(5)
+                }
+              />
+              <YAxis domain={[0, 9]} width={32} />
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    formatter={(v, n) => (
+                      <span>
+                        {n === "mood" ? "心情落差" : "食慾落差"}：{v} 分
+                      </span>
+                    )}
+                  />
+                }
+              />
+              <ChartLegend content={<ChartLegendContent />} />
+              <Bar
+                dataKey="mood"
+                fill={colors.blue}
+                maxBarSize={20}
+                isAnimationActive={false}
+              />
+              <Bar
+                dataKey="appetite"
+                fill={colors.teal}
+                maxBarSize={20}
+                isAnimationActive={false}
+              />
+            </ComposedChart>
+          </ChartContainer>
+        </Panel>
+        <MetricChart
+          metric={metrics[5]}
+          bucket={bucket}
+          onInspect={setInspect}
+        />
+        <Panel
+          title="入睡與起床時間"
+          description="每筆睡眠的實際時間 · 按紀錄日期排列"
+        >
+          <SleepTimes entries={entries} />
+        </Panel>
+        {metrics
+          .filter((m) => m.key.startsWith("body:"))
+          .map((m) => (
+            <MetricChart
+              key={m.key}
+              metric={m}
+              bucket={bucket}
+              onInspect={setInspect}
+            />
+          ))}
+        {!metrics.some((m) => m.key.startsWith("body:")) && (
+          <Panel
+            title="身體數據"
+            description="體重、體溫、心率與血壓依指標及單位分開呈現"
+          >
+            <NoData />
+          </Panel>
         )}
-      </CardContent>
-    </Card>
+      </div>
+      <Dialog
+        open={!!inspect}
+        onOpenChange={(open) => {
+          if (!open) setInspect(null);
+        }}
+      >
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>對應紀錄 · {inspect?.length || 0} 筆</DialogTitle>
+          </DialogHeader>
+          {inspect?.map((s) => (
+            <div key={s.record.id} className="space-y-3 border-t pt-4">
+              <p className="text-sm text-muted-foreground">
+                {dateLabel(s.at)}
+                {behavior(s.record) && ` · ${behavior(s.record)}行為`}
+              </p>
+              <RecordContent record={s.record} />
+            </div>
+          ))}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+function SleepTimes({ entries }: { entries: Entry[] }) {
+  const rows = entries
+    .filter((e) => e.kind === "sleep")
+    .map((e) => {
+      const bed = new Date(e.data.bedtime),
+        wake = new Date(e.data.wakeAt);
+      return {
+        key: e.id,
+        label: dateLabel(e.occurredAt),
+        bed: bed.getHours() + bed.getMinutes() / 60,
+        wake: wake.getHours() + wake.getMinutes() / 60,
+        bedLabel: dateLabel(bed),
+        wakeLabel: dateLabel(wake),
+      };
+    });
+  if (!rows.length) return <NoData />;
+  const time = (n: number) =>
+    `${String(Math.floor(n)).padStart(2, "0")}:${String(Math.round((n % 1) * 60)).padStart(2, "0")}`;
+  return (
+    <ChartContainer
+      config={{
+        bed: { label: "入睡", color: colors.purple },
+        wake: { label: "起床", color: colors.blue },
+      }}
+      className="h-64 w-full"
+    >
+      <ComposedChart accessibilityLayer data={rows}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          dataKey="key"
+          minTickGap={32}
+          tickFormatter={(key) =>
+            rows.find((row) => row.key === key)?.label.slice(5, 10) || ""
+          }
+        />
+        <YAxis
+          domain={[0, 24]}
+          ticks={[0, 6, 12, 18, 24]}
+          tickFormatter={time}
+          width={46}
+        />
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              labelFormatter={(_, p) => p[0]?.payload.label}
+              formatter={(_, name, item) => (
+                <span>
+                  {name === "bed" ? "入睡" : "起床"}：
+                  {name === "bed"
+                    ? item.payload.bedLabel
+                    : item.payload.wakeLabel}
+                </span>
+              )}
+            />
+          }
+        />
+        <ChartLegend content={<ChartLegendContent />} />
+        <Line
+          dataKey="bed"
+          stroke="none"
+          dot={{ r: 4, fill: colors.purple }}
+          isAnimationActive={false}
+        />
+        <Line
+          dataKey="wake"
+          stroke="none"
+          dot={{ r: 4, fill: colors.blue }}
+          isAnimationActive={false}
+        />
+      </ComposedChart>
+    </ChartContainer>
   );
 }
