@@ -547,7 +547,7 @@ export function SelfApp({
           <ContentSkeleton view={view} />
         ) : (
           <>
-            {view === "report" && (
+            {(view === "dashboard" || view === "report") && (
               <>
                 <div className="report-meta hidden print:block">
                   <p>

@@ -89,6 +89,37 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
       );
       add("body", { metric: "weight", value: 60 + d / 10, unit: "kg" }, d);
     }
+    const bedtime = new Date();
+    bedtime.setDate(bedtime.getDate() - 1);
+    bedtime.setHours(2, 0, 0, 0);
+    const lateAt = new Date(bedtime.getTime() - 3600000);
+    const nightDate = new Date(bedtime);
+    nightDate.setDate(nightDate.getDate() - 1);
+    const nightKey = `${nightDate.getFullYear()}-${String(nightDate.getMonth() + 1).padStart(2, "0")}-${String(nightDate.getDate()).padStart(2, "0")}`;
+    entries.push({
+      id: "late-med",
+      version: 1,
+      kind: "medication",
+      occurredAt: lateAt.toISOString(),
+      title: "測試紀錄",
+      note: "",
+      images: [],
+      data: { period: "bedtime", status: "taken", reaction: "" },
+    });
+    const nightSleep = {
+      id: "night-sleep",
+      version: 1,
+      kind: "sleep",
+      occurredAt: bedtime.toISOString(),
+      title: "測試紀錄",
+      note: "",
+      images: [],
+      data: {
+        bedtime: bedtime.toISOString(),
+        wakeAt: new Date(bedtime.getTime() + 8 * 3600000).toISOString(),
+        quality: 3,
+      },
+    };
     await page.setRequestInterception(true);
     page.on("request", (r) => {
       const u = new URL(r.url());
@@ -106,6 +137,13 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
         const limit = Number(u.searchParams.get("limit")),
           p = Number(u.searchParams.get("page"));
         let rows = mode === "empty" ? [] : entries;
+        if (u.searchParams.get("kind") === "sleep")
+          rows = mode === "empty" ? [] : [nightSleep];
+        else if (mode === "sparse")
+          rows = [
+            entries.find((e) => e.kind === "mood"),
+            entries.find((e) => e.id === "late-med"),
+          ];
         const from = u.searchParams.get("from"),
           to = u.searchParams.get("to");
         rows = rows.filter(
@@ -119,7 +157,16 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
             total: rows.length,
             page: p,
             pages: Math.ceil(rows.length / limit),
-            stats: { days: 25, nextVisit: null },
+            stats: {
+              days: 25,
+              nextVisit: null,
+              moodAverage: 6,
+              moodCount: 50,
+              sleepAverage: 7,
+              sleepCount: 25,
+              appetiteAverage: 6.5,
+              appetiteCount: 25,
+            },
           }),
         });
       }
@@ -191,10 +238,46 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
     );
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     await page.screenshot({ path: path.join(out, "dark.png"), fullPage: true });
-    mode = "empty";
+    mode = "sparse";
     await page.reload({ waitUntil: "networkidle0" });
     await page.waitForFunction(() =>
-      document.body.innerText.includes("這段時間尚無紀錄"),
+      document.querySelector('section[aria-label="狀態統計與圖表"] table'),
+    );
+    const chartTitles = await page.$$eval(
+      'section[aria-label="狀態統計與圖表"] [data-slot="card-title"]',
+      (els) => els.map((e) => e.textContent),
+    );
+    assert.ok(
+      !chartTitles.includes("身體數據") &&
+        !chartTitles.includes("睡眠時長") &&
+        !chartTitles.includes("食慾趨勢"),
+      "empty charts are hidden",
+    );
+    const medCell = await page.$(
+      `button[aria-label="${nightKey} 睡前，已服用 1 筆，未服用 0 筆"]`,
+    );
+    assert.ok(
+      medCell,
+      "sleep evidence from separate context associates late medication with previous night",
+    );
+    assert.match(
+      await medCell.evaluate((e) => e.textContent),
+      /\*/,
+      "shifted association is visible",
+    );
+    await medCell.click();
+    await page.waitForSelector('[role="dialog"]');
+    assert.match(
+      await page.$eval('[role="dialog"]', (e) => e.textContent),
+      /對應睡眠/,
+    );
+    await page.keyboard.press("Escape");
+    mode = "empty";
+    await page.reload({ waitUntil: "networkidle0" });
+    await page.waitForFunction(
+      () =>
+        !document.querySelector('section[aria-label="狀態統計與圖表"]') &&
+        document.body.innerText.includes("這段時間還沒有紀錄"),
     );
     mode = "error";
     await page.reload({ waitUntil: "networkidle0" });

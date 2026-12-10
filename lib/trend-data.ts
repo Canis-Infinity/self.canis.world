@@ -162,3 +162,54 @@ export function metricPoints(
     };
   });
 }
+
+// Trim only empty edges; keep gaps inside the recorded span and preserve zeroes.
+export function trimEmptyEdges<T>(
+  rows: T[],
+  hasValue: (row: T) => boolean,
+): T[] {
+  const first = rows.findIndex(hasValue);
+  if (first < 0) return [];
+  let last = rows.length - 1;
+  while (!hasValue(rows[last])) last--;
+  return rows.slice(first, last + 1);
+}
+export function medicationSleepDay(record: Entry, sleepEntries: Entry[]) {
+  const originalDay = format(new Date(record.occurredAt), "yyyy-MM-dd");
+  if (record.kind !== "medication" || record.data.period !== "bedtime")
+    return {
+      day: originalDay,
+      matched: false,
+      reason: "依原始紀錄日期",
+      sleep: null,
+    };
+  const at = new Date(record.occurredAt).getTime();
+  const candidates = sleepEntries.filter(
+    (e): e is Entry & { kind: "sleep" } => {
+      if (e.kind !== "sleep") return false;
+      const bed = new Date(e.data.bedtime);
+      const gap = bed.getTime() - at;
+      const duration = new Date(e.data.wakeAt).getTime() - bed.getTime();
+      // A conservative display association, never a change to the recorded time.
+      return (
+        (bed.getHours() >= 18 || bed.getHours() < 6) &&
+        gap >= 0 &&
+        gap <= 4 * 3600000 &&
+        duration >= 3 * 3600000
+      );
+    },
+  );
+  if (candidates.length !== 1)
+    return {
+      day: originalDay,
+      matched: false,
+      reason: candidates.length
+        ? "多筆睡眠可能對應，保留原日期"
+        : "未找到可對應的夜間睡眠，保留原日期",
+      sleep: null,
+    };
+  const sleep = candidates[0];
+  const bed = new Date(sleep.data.bedtime);
+  const day = format(bed.getHours() < 6 ? addDays(bed, -1) : bed, "yyyy-MM-dd");
+  return { day, matched: true, reason: `依睡眠時間暫歸 ${day} 夜間`, sleep };
+}

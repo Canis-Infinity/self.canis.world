@@ -91,3 +91,93 @@ assert.deepEqual(monthly.keys, ["2026-11-01", "2026-12-01"]);
 console.log(
   "Trend checks passed: extrema, ties, legacy scores, missing/zero, intervals, sleep and units.",
 );
+const { trimEmptyEdges, medicationSleepDay } = require("../lib/trend-data.ts");
+assert.deepEqual(
+  trimEmptyEdges([null, 0, null, 3, null], (v) => v != null),
+  [0, null, 3],
+);
+assert.deepEqual(
+  trimEmptyEdges([null, null], (v) => v != null),
+  [],
+);
+const night = entry(
+  "sleep",
+  { bedtime: at(7, 2), wakeAt: at(7, 9), quality: 3 },
+  7,
+);
+const lateMed = entry(
+  "medication",
+  { period: "bedtime", status: "taken" },
+  7,
+  1,
+);
+const sameNight = medicationSleepDay(lateMed, [night]);
+assert.equal(
+  sameNight.day,
+  "2026-12-06",
+  "after-midnight bedtime medication belongs to previous night",
+);
+assert.equal(sameNight.sleep.id, night.id);
+assert.equal(
+  lateMed.occurredAt,
+  at(7, 1),
+  "original timestamp stays untouched",
+);
+assert.equal(
+  medicationSleepDay(
+    entry("medication", { period: "bedtime", status: "taken" }, 6, 23),
+    [night],
+  ).day,
+  "2026-12-06",
+  "before-midnight and after-midnight belong together",
+);
+assert.equal(
+  medicationSleepDay(lateMed, []).day,
+  "2026-12-07",
+  "without sleep evidence retain calendar date",
+);
+assert.equal(
+  medicationSleepDay(lateMed, [night, { ...night, id: "duplicate" }]).matched,
+  false,
+  "ambiguous evidence is not guessed",
+);
+assert.equal(
+  medicationSleepDay(
+    entry("medication", { period: "morning", status: "taken" }, 7, 1),
+    [night],
+  ).day,
+  "2026-12-07",
+  "non-bedtime periods stay unchanged",
+);
+assert.equal(
+  medicationSleepDay(
+    entry("medication", { period: "bedtime", status: "taken" }, 7, 3),
+    [night],
+  ).matched,
+  false,
+  "medication after falling asleep is not associated",
+);
+assert.equal(
+  medicationSleepDay(
+    entry("medication", { period: "bedtime", status: "taken" }, 6, 20),
+    [night],
+  ).matched,
+  false,
+  "distant medication is not associated",
+);
+assert.equal(
+  medicationSleepDay(lateMed, [
+    entry("sleep", { bedtime: at(7, 2), wakeAt: at(7, 3) }, 7),
+  ]).matched,
+  false,
+  "short nap is not a night association",
+);
+assert.equal(
+  medicationSleepDay(
+    entry("medication", { period: "bedtime", status: "taken" }, 7, 12),
+    [entry("sleep", { bedtime: at(7, 13), wakeAt: at(7, 18) }, 7)],
+  ).matched,
+  false,
+  "daytime sleep does not shift nights",
+);
+console.log("Sparse chart and sleep-linked medication checks passed.");
