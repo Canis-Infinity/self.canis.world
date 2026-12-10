@@ -133,8 +133,8 @@ assert.equal(
 );
 assert.equal(
   medicationSleepDay(lateMed, []).day,
-  "2026-12-07",
-  "without sleep evidence retain calendar date",
+  "2026-12-06",
+  "without sleep evidence still use the bedtime day boundary",
 );
 assert.equal(
   medicationSleepDay(lateMed, [night, { ...night, id: "duplicate" }]).matched,
@@ -169,15 +169,39 @@ assert.equal(
   medicationSleepDay(lateMed, [
     entry("sleep", { bedtime: at(7, 2), wakeAt: at(7, 3) }, 7),
   ]).matched,
-  false,
-  "short nap is not a night association",
+  true,
+  "short sleep is visible for review without changing the day",
 );
 assert.equal(
   medicationSleepDay(
     entry("medication", { period: "bedtime", status: "taken" }, 7, 12),
     [entry("sleep", { bedtime: at(7, 13), wakeAt: at(7, 18) }, 7)],
   ).matched,
-  false,
-  "daytime sleep does not shift nights",
+  true,
+  "daytime sleep is evidence only; the day is determined separately",
 );
 console.log("Sparse chart and sleep-linked medication checks passed.");
+
+const example = entry(
+  "medication",
+  { period: "bedtime", status: "taken" },
+  6,
+  2,
+);
+example.occurredAt = new Date(2026, 11, 6, 2, 30).toISOString();
+assert.equal(
+  medicationSleepDay(example, []).day,
+  "2026-12-05",
+  "user regression: December 6 at 02:30 belongs to December 5",
+);
+assert.equal(
+  medicationSleepDay(
+    entry("medication", { period: "bedtime", status: "taken" }, 6, 6),
+    [],
+  ).day,
+  "2026-12-06",
+  "06:00 starts a new day",
+);
+assert.equal(points[0].minimum, 2);
+assert.equal(points[0].maximum, 10);
+assert.equal(points[1].minimum, null);

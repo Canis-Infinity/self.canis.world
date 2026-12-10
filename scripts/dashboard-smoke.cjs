@@ -178,7 +178,7 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
     });
     await page.goto("http://127.0.0.1:17347/", { waitUntil: "networkidle0" });
     await page.waitForFunction(() =>
-      document.body.innerText.includes("心情與食慾波動"),
+      document.body.innerText.includes("心情趨勢"),
     );
     assert.ok(requests >= 3, "loads more than 100 records across pages");
     assert.equal(
@@ -192,8 +192,39 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
     await page.waitForFunction(
       () =>
         document.querySelectorAll("[data-slot=chart] .recharts-surface")
-          .length >= 9,
+          .length >= 6,
     );
+    assert.equal(
+      await page.$$eval(
+        ".recharts-reference-dot, .recharts-area",
+        (els) => els.length,
+      ),
+      0,
+      "no detached extrema dots or range areas",
+    );
+    const headings = await page.$$eval('[data-slot="card-title"]', (els) =>
+      els.map((e) => e.textContent),
+    );
+    for (const removed of ["分數分布", "心情與食慾波動", "入睡與起床時間"])
+      assert.ok(!headings.includes(removed));
+    const dot = await page.$(
+      '[aria-label="心情趨勢圖"] .recharts-line-dots .recharts-dot',
+    );
+    const dotBox = await dot.boundingBox();
+    await page.mouse.move(
+      dotBox.x + dotBox.width / 2,
+      dotBox.y + dotBox.height / 2,
+    );
+    await page.waitForSelector('[data-testid="metric-tooltip-values"]', {
+      visible: true,
+    });
+    assert.deepEqual(
+      await page.$$eval('[data-testid="metric-tooltip-values"] dt', (els) =>
+        els.map((e) => e.textContent),
+      ),
+      ["平均", "最低", "最高", "紀錄"],
+    );
+    await page.mouse.move(0, 0);
     await page.screenshot({
       path: path.join(out, "desktop.png"),
       fullPage: true,
@@ -253,17 +284,15 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
         !chartTitles.includes("食慾趨勢"),
       "empty charts are hidden",
     );
-    const medCell = await page.$(
-      `button[aria-label="${nightKey} 睡前，已服用 1 筆，未服用 0 筆"]`,
-    );
+    const medCell = await page.$(`button[aria-label^="${nightKey} 睡前 "]`);
     assert.ok(
       medCell,
       "sleep evidence from separate context associates late medication with previous night",
     );
     assert.match(
       await medCell.evaluate((e) => e.textContent),
-      /\*/,
-      "shifted association is visible",
+      /翌日 01:00/,
+      "actual next-day time is explicitly visible",
     );
     await medCell.click();
     await page.waitForSelector('[role="dialog"]');
@@ -291,7 +320,7 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
         ?.click(),
     );
     await page.waitForFunction(() =>
-      document.body.innerText.includes("心情與食慾波動"),
+      document.body.innerText.includes("心情趨勢"),
     );
     assert.deepEqual(errors, []);
     console.log(

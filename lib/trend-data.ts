@@ -155,6 +155,8 @@ export function metricPoints(
     return {
       key,
       average: stats?.average ?? null,
+      minimum: stats?.min ?? null,
+      maximum: stats?.max ?? null,
       range: stats ? [stats.min, stats.max] : null,
       peak: stats?.max ?? null,
       spread: stats ? stats.max - stats.min : null,
@@ -175,7 +177,8 @@ export function trimEmptyEdges<T>(
   return rows.slice(first, last + 1);
 }
 export function medicationSleepDay(record: Entry, sleepEntries: Entry[]) {
-  const originalDay = format(new Date(record.occurredAt), "yyyy-MM-dd");
+  const at = new Date(record.occurredAt);
+  const originalDay = format(at, "yyyy-MM-dd");
   if (record.kind !== "medication" || record.data.period !== "bedtime")
     return {
       day: originalDay,
@@ -183,33 +186,25 @@ export function medicationSleepDay(record: Entry, sleepEntries: Entry[]) {
       reason: "依原始紀錄日期",
       sleep: null,
     };
-  const at = new Date(record.occurredAt).getTime();
+  // Bedtime uses a consistent 06:00 day boundary even when sleep is not logged.
+  // Sleep evidence is displayed separately; it must not silently move entries.
+  const day = format(at.getHours() < 6 ? addDays(at, -1) : at, "yyyy-MM-dd");
   const candidates = sleepEntries.filter(
     (e): e is Entry & { kind: "sleep" } => {
       if (e.kind !== "sleep") return false;
-      const bed = new Date(e.data.bedtime);
-      const gap = bed.getTime() - at;
-      const duration = new Date(e.data.wakeAt).getTime() - bed.getTime();
-      // A conservative display association, never a change to the recorded time.
+      const bed = new Date(e.data.bedtime).getTime();
       return (
-        (bed.getHours() >= 18 || bed.getHours() < 6) &&
-        gap >= 0 &&
-        gap <= 4 * 3600000 &&
-        duration >= 3 * 3600000
+        bed >= at.getTime() &&
+        bed - at.getTime() <= 4 * 3600000 &&
+        new Date(e.data.wakeAt).getTime() > bed
       );
     },
   );
-  if (candidates.length !== 1)
-    return {
-      day: originalDay,
-      matched: false,
-      reason: candidates.length
-        ? "多筆睡眠可能對應，保留原日期"
-        : "未找到可對應的夜間睡眠，保留原日期",
-      sleep: null,
-    };
-  const sleep = candidates[0];
-  const bed = new Date(sleep.data.bedtime);
-  const day = format(bed.getHours() < 6 ? addDays(bed, -1) : bed, "yyyy-MM-dd");
-  return { day, matched: true, reason: `依睡眠時間暫歸 ${day} 夜間`, sleep };
+  const sleep = candidates.length === 1 ? candidates[0] : null;
+  return {
+    day,
+    matched: !!sleep,
+    reason: `歸屬 ${day}・${sleep ? "找到入睡前 4 小時內的睡眠紀錄" : candidates.length ? "有多筆鄰近睡眠，請核對" : "沒有入睡前 4 小時內的睡眠紀錄可核對"}`,
+    sleep,
+  };
 }
