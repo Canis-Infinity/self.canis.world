@@ -225,6 +225,51 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
       ["平均", "最低", "最高", "紀錄"],
     );
     await page.mouse.move(0, 0);
+    const medicationNav = 'nav[aria-label="用藥紀錄分頁"]';
+    await page.waitForSelector(medicationNav);
+    assert.equal(
+      await page.$eval(medicationNav, (e) => e.getAttribute("data-slot")),
+      "pagination",
+    );
+    const active = await page.$eval(
+      `${medicationNav} [aria-current="page"]`,
+      (e) => e.textContent,
+    );
+    await page.click(`${medicationNav} [aria-label="上一頁"]`);
+    await page.waitForFunction(
+      (nav, old) =>
+        document.querySelector(`${nav} [aria-current="page"]`)?.textContent !==
+        old,
+      {},
+      medicationNav,
+      active,
+    );
+    await page.click(`${medicationNav} [aria-label="下一頁"]`);
+    await page.waitForFunction(
+      (nav, expected) =>
+        document.querySelector(`${nav} [aria-current="page"]`)?.textContent ===
+        expected,
+      {},
+      medicationNav,
+      active,
+    );
+    await page.click(`${medicationNav} [aria-label="第 1 頁"]`);
+    assert.equal(
+      await page.$eval(`${medicationNav} [aria-label="上一頁"]`, (e) =>
+        e.getAttribute("aria-disabled"),
+      ),
+      "true",
+    );
+    await page.click(`${medicationNav} [aria-label="第 ${active} 頁"]`);
+    const qualityPath = await page.$eval(
+      '[aria-label="睡眠品質趨勢圖"] .recharts-line-curve',
+      (e) => e.getAttribute("d"),
+    );
+    assert.equal(
+      (qualityPath.match(/M/g) || []).length,
+      1,
+      "sleep quality has no artificial gaps for unlogged dates",
+    );
     await page.screenshot({
       path: path.join(out, "desktop.png"),
       fullPage: true,

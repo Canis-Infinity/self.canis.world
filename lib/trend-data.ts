@@ -208,3 +208,14 @@ export function medicationSleepDay(record: Entry, sleepEntries: Entry[]) {
     sleep,
   };
 }
+
+export function visibleMetricPoints(
+  metric: Metric,
+  bucket: ReturnType<typeof buckets>,
+) {
+  const points = metricPoints(metric, bucket);
+  // Sleep quality describes logged sleep, not whether sleep happened on every day.
+  return metric.key === "quality"
+    ? points.filter((point) => point.count > 0)
+    : trimEmptyEdges(points, (point) => point.count > 0);
+}

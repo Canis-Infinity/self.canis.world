@@ -205,3 +205,24 @@ assert.equal(
 assert.equal(points[0].minimum, 2);
 assert.equal(points[0].maximum, 10);
 assert.equal(points[1].minimum, null);
+
+const { visibleMetricPoints } = require("../lib/trend-data.ts");
+const sleepQuality = makeMetrics([
+  entry("sleep", { bedtime: at(5, 23), wakeAt: at(6, 7), quality: 2 }, 6),
+  entry("sleep", { bedtime: at(7, 23), wakeAt: at(8, 7), quality: 3 }, 8),
+])[5];
+const qualityPoints = visibleMetricPoints(sleepQuality, daily);
+assert.deepEqual(
+  qualityPoints.map((p) => p.key),
+  ["2026-12-06", "2026-12-08"],
+  "quality only plots logged sleep dates",
+);
+assert.deepEqual(
+  qualityPoints.map((p) => p.average),
+  [2, 3],
+  "missing days never become zero quality or no sleep",
+);
+assert.ok(
+  visibleMetricPoints(metrics[0], daily).some((p) => p.average === null),
+  "other trends retain internal gaps",
+);

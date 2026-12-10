@@ -52,6 +52,7 @@ import {
   buckets,
   makeMetrics,
   metricPoints,
+  visibleMetricPoints,
   summarize,
   trimEmptyEdges,
   medicationSleepDay,
@@ -60,6 +61,7 @@ import {
   type TrendPeriod,
 } from "@/lib/trend-data";
 import { RecordContent } from "./record-content";
+import { PageNavigation } from "./record-pagination";
 export type { TrendPeriod } from "@/lib/trend-data";
 const colors = {
   blue: "#3b82f6",
@@ -171,7 +173,7 @@ function MetricChart({
   bucket: ReturnType<typeof buckets>;
   onInspect: (s: Sample[]) => void;
 }) {
-  const data = trimEmptyEdges(metricPoints(metric, bucket), (p) => p.count > 0);
+  const data = visibleMetricPoints(metric, bucket);
   const stats = summarize(metric.samples);
   if (!stats) return null;
   const color = metric.key === "appetite" ? colors.teal : colors.blue;
@@ -181,7 +183,11 @@ function MetricChart({
   return (
     <Panel
       title={`${metric.label}${metric.key === "sleep" ? "" : "趨勢"}`}
-      description={`${metric.max === 10 ? "10 分制" : metric.max === 5 ? "5 分制" : metric.unit} · 各時段平均`}
+      description={
+        metric.key === "quality"
+          ? "5 分制 · 僅顯示有紀錄的時段，未記錄不代表沒睡覺"
+          : `${metric.max === 10 ? "10 分制" : metric.unit} · 各時段平均`
+      }
     >
       {!stats ? (
         <NoData />
@@ -644,29 +650,14 @@ export function MoodTrend({
                   ))}
               </TableBody>
             </Table>
-            {daily.length > 7 && (
-              <div className="mt-4 flex items-center justify-between">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={medPage === 0}
-                  onClick={() => setMedPage((p) => p - 1)}
-                >
-                  前一頁
-                </Button>
-                <span className="text-xs text-muted-foreground">
-                  {medPage + 1} / {Math.ceil(daily.length / 7)}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={(medPage + 1) * 7 >= daily.length}
-                  onClick={() => setMedPage((p) => p + 1)}
-                >
-                  後一頁
-                </Button>
-              </div>
-            )}
+            <div className="mt-4 flex justify-end">
+              <PageNavigation
+                page={medPage + 1}
+                pages={Math.ceil(daily.length / 7)}
+                onChange={(page) => setMedPage(page - 1)}
+                label="用藥紀錄分頁"
+              />
+            </div>
           </Panel>
         )}
         <MetricChart
