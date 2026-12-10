@@ -55,7 +55,6 @@ import {
   metricPoints,
   visibleMetricPoints,
   summarize,
-  trimEmptyEdges,
   medicationSleepDay,
   type Metric,
   type Sample,
@@ -95,13 +94,6 @@ function Panel({
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
-  );
-}
-function NoData() {
-  return (
-    <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-      這段時間尚無紀錄
-    </p>
   );
 }
 function Extremes({
@@ -169,17 +161,26 @@ function MetricChart({
   metric,
   bucket,
   onInspect,
+  events = [],
 }: {
+  events?: Entry[];
   metric: Metric;
   bucket: ReturnType<typeof buckets>;
   onInspect: (s: Sample[]) => void;
 }) {
   const data = visibleMetricPoints(metric, bucket);
   const stats = summarize(metric.samples);
-  if (!stats) return null;
-  const color = metric.key === "appetite" ? colors.teal : colors.blue;
+  if (!stats && !events.length) return null;
+  const color =
+    metric.key === "harm"
+      ? colors.orange
+      : metric.key === "suicide"
+        ? colors.purple
+        : metric.key === "appetite"
+          ? colors.teal
+          : colors.blue;
   const hasRange =
-    ["mood", "appetite", "quality"].includes(metric.key) &&
+    ["mood", "harm", "suicide", "appetite", "quality"].includes(metric.key) &&
     data.some(
       (point) =>
         point.minimum != null &&
@@ -192,16 +193,14 @@ function MetricChart({
   };
   return (
     <Panel
-      title={`${metric.label}${metric.key === "sleep" ? "" : "趨勢"}`}
+      title={`${metric.label}${["sleep", "harm", "suicide"].includes(metric.key) ? "" : "趨勢"}`}
       description={
         metric.key === "quality"
           ? "5 分制 · 僅顯示有紀錄的時段，未記錄不代表沒睡覺"
           : `${metric.max === 10 ? "10 分制" : metric.unit} · ${hasRange ? "平均與最低–最高範圍" : "各時段平均"}`
       }
     >
-      {!stats ? (
-        <NoData />
-      ) : (
+      {!stats ? null : (
         <>
           <ChartContainer
             config={config}
@@ -274,6 +273,24 @@ function MetricChart({
           </ChartContainer>
           <Extremes metric={metric} onInspect={onInspect} />
         </>
+      )}
+      {events.length > 0 && (
+        <Button
+          variant="link"
+          className="mt-3 h-auto p-0 text-xs"
+          onClick={() =>
+            onInspect(
+              events.map((record) => ({
+                record,
+                at: record.occurredAt,
+                value: 0,
+              })),
+            )
+          }
+        >
+          查看{metric.key === "harm" ? "自傷" : "自殺"}行為紀錄 ·{" "}
+          {events.length} 筆
+        </Button>
       )}
     </Panel>
   );
@@ -358,24 +375,6 @@ export function MoodTrend({
   useEffect(() => {
     setMedPage(Math.max(0, Math.ceil(daily.length / 7) - 1));
   }, [entries, sleepContext]);
-  const harm = metrics[1],
-    suicide = metrics[2];
-  const harmPoints = metricPoints(harm, bucket),
-    suicidePoints = metricPoints(suicide, bucket);
-  const riskData = trimEmptyEdges(
-    harmPoints.map((p, i) => ({
-      key: p.key,
-      harm: p.peak,
-      suicide: suicidePoints[i].peak,
-      harmStats: p,
-      suicideStats: suicidePoints[i],
-    })),
-    (p) => p.harm != null || p.suicide != null,
-  );
-  const riskConfig = {
-    harm: { label: "自傷傾向峰值", color: colors.orange },
-    suicide: { label: "自殺傾向峰值", color: colors.purple },
-  };
   const events = entries.filter(
     (e) => e.kind === "mood" && (e.data.selfHarmed || e.data.suicideAttempted),
   );
@@ -456,114 +455,20 @@ export function MoodTrend({
           bucket={bucket}
           onInspect={setInspect}
         />
-        {(harm.samples.length > 0 ||
-          suicide.samples.length > 0 ||
-          events.length > 0) && (
-          <Panel title="自傷與自殺傾向" description="10 分制 · 各時段最高值">
-            {!harm.samples.length && !suicide.samples.length ? null : (
-              <ChartContainer
-                config={riskConfig}
-                className="h-56 w-full"
-                aria-label="自傷與自殺傾向峰值圖"
-              >
-                <ComposedChart
-                  accessibilityLayer
-                  data={riskData}
-                  margin={{ top: 28, right: 24, left: -15 }}
-                >
-                  <CartesianGrid vertical={false} />
-                  <XAxis
-                    dataKey="key"
-                    tickLine={false}
-                    axisLine={false}
-                    minTickGap={32}
-                    tickFormatter={(s) =>
-                      bucket.hourly ? s.slice(11) : s.slice(5)
-                    }
-                  />
-                  <YAxis
-                    domain={[0, 10]}
-                    ticks={[0, 2, 4, 6, 8, 10]}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        formatter={(_value, name, item) => (
-                          <div className="space-y-1">
-                            <p className="font-medium">
-                              {name === "harm" ? "自傷傾向" : "自殺傾向"}
-                            </p>
-                            <MetricTooltipRows
-                              metric={name === "harm" ? harm : suicide}
-                              point={
-                                name === "harm"
-                                  ? item.payload.harmStats
-                                  : item.payload.suicideStats
-                              }
-                            />
-                          </div>
-                        )}
-                      />
-                    }
-                  />
-                  <ChartLegend content={<ChartLegendContent />} />
-                  {(["harm", "suicide"] as const)
-                    .filter(
-                      (key) => (key === "harm" ? harm : suicide).samples.length,
-                    )
-                    .map((key) => (
-                      <Line
-                        key={key}
-                        dataKey={key}
-                        stroke={riskConfig[key].color}
-                        strokeWidth={2}
-                        dot={{ r: 3 }}
-                        connectNulls={false}
-                        isAnimationActive={false}
-                      />
-                    ))}
-                </ComposedChart>
-              </ChartContainer>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-              {[harm, suicide]
-                .filter((m) => m.samples.length)
-                .map((m) => {
-                  const stats = summarize(m.samples)!;
-                  return (
-                    <Button
-                      key={m.key}
-                      variant="link"
-                      className="h-auto p-0 text-xs text-muted-foreground"
-                      onClick={() => setInspect(stats.highs)}
-                    >
-                      {m.label}峰值 {valueText(m, stats.max)}
-                    </Button>
-                  );
-                })}
-              {events.length > 0 && (
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-auto p-0 text-xs"
-                  onClick={() =>
-                    setInspect(
-                      events.map((record) => ({
-                        record,
-                        at: record.occurredAt,
-                        value: 0,
-                      })),
-                    )
-                  }
-                >
-                  查看行為紀錄 · {events.length} 筆
-                </Button>
-              )}
-            </div>
-          </Panel>
-        )}
+        <MetricChart
+          metric={metrics[1]}
+          bucket={bucket}
+          onInspect={setInspect}
+          events={events.filter((e) => e.kind === "mood" && e.data.selfHarmed)}
+        />
+        <MetricChart
+          metric={metrics[2]}
+          bucket={bucket}
+          onInspect={setInspect}
+          events={events.filter(
+            (e) => e.kind === "mood" && e.data.suicideAttempted,
+          )}
+        />
         <MetricChart
           metric={metrics[3]}
           bucket={bucket}
@@ -571,6 +476,11 @@ export function MoodTrend({
         />
         <MetricChart
           metric={metrics[4]}
+          bucket={bucket}
+          onInspect={setInspect}
+        />
+        <MetricChart
+          metric={metrics[5]}
           bucket={bucket}
           onInspect={setInspect}
         />
@@ -684,11 +594,6 @@ export function MoodTrend({
             </div>
           </Panel>
         )}
-        <MetricChart
-          metric={metrics[5]}
-          bucket={bucket}
-          onInspect={setInspect}
-        />
 
         {metrics
           .filter((m) => m.key.startsWith("body:"))

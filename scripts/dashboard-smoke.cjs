@@ -192,7 +192,7 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
     await page.waitForFunction(
       () =>
         document.querySelectorAll("[data-slot=chart] .recharts-surface")
-          .length >= 6,
+          .length >= 7,
     );
     assert.equal(
       await page.$$eval(".recharts-reference-dot", (els) => els.length),
@@ -215,6 +215,40 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
       0,
       "sleep bars have no background band",
     );
+    assert.deepEqual(
+      await page.$$eval(
+        'section[aria-label="狀態統計與圖表"] [data-slot="card-title"]',
+        (els) => els.slice(0, 7).map((e) => e.textContent),
+      ),
+      [
+        "心情趨勢",
+        "自傷傾向",
+        "自殺傾向",
+        "睡眠時長",
+        "食慾趨勢",
+        "睡眠品質趨勢",
+        "用藥紀錄",
+      ],
+      "requested chart order",
+    );
+    for (const label of ["自傷傾向趨勢圖", "自殺傾向趨勢圖"]) {
+      assert.equal(
+        await page.$$eval(
+          `[aria-label="${label}"] .recharts-area`,
+          (els) => els.length,
+        ),
+        1,
+        "each urge has its own range band",
+      );
+      assert.equal(
+        await page.$$eval(
+          `[aria-label="${label}"] .recharts-line`,
+          (els) => els.length,
+        ),
+        1,
+        "each urge has one average line",
+      );
+    }
     const headings = await page.$$eval('[data-slot="card-title"]', (els) =>
       els.map((e) => e.textContent),
     );
