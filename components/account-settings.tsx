@@ -71,15 +71,6 @@ export function AccountSettings() {
         <CardContent>
           <form className="space-y-5" onSubmit={(e) => submit(e, "name")}>
             <div className="space-y-2">
-              <Label htmlFor="email">登入信箱</Label>
-              <Input
-                id="email"
-                value={user?.email ?? ""}
-                readOnly
-                className="bg-muted"
-              />
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="name">名稱</Label>
               <Input
                 id="name"

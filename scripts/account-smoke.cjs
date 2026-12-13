@@ -67,6 +67,12 @@ async function checkVisibility(page, ids) {
     user = { name: "測試", email: "test@example.test" };
     await open("/settings");
     await page.locator("::-p-text(帳號設定)").click();
+    await page.waitForSelector("#name", { visible: true });
+    assert.equal(await page.$("#email"), null);
+    assert.doesNotMatch(
+      await page.$eval("main", (el) => el.innerText),
+      /登入信箱/,
+    );
     await checkVisibility(page, [
       "currentPassword",
       "newPassword",
