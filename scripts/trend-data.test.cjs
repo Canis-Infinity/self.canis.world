@@ -226,3 +226,48 @@ assert.ok(
   visibleMetricPoints(metrics[0], daily).some((p) => p.average === null),
   "other trends retain internal gaps",
 );
+
+const { pendingReminders, dailyKeys, periods } = require("../lib/reminders.ts");
+const { meals } = require("../lib/records.ts");
+assert.deepEqual(Object.values(meals), [
+  "早餐",
+  "午餐",
+  "晚餐",
+  "宵夜",
+  "點心",
+  "飲料",
+]);
+const remind = (hour, records = [], enabled = periods) =>
+  pendingReminders(enabled, new Date(at(6, hour)), records);
+for (const [hour, period] of [
+  [0, "bedtime"],
+  [5, "bedtime"],
+  [6, "morning"],
+  [11, "morning"],
+  [12, "noon"],
+  [17, "noon"],
+  [18, "evening"],
+  [21, "evening"],
+  [22, "bedtime"],
+]) {
+  assert.deepEqual(remind(hour), [period]);
+}
+assert.deepEqual(remind(8, [], []), []);
+assert.deepEqual(remind(8, [], ["evening"]), []);
+assert.deepEqual(
+  remind(
+    8,
+    dailyKeys.map((k) => entry(k, {})),
+    dailyKeys,
+  ),
+  dailyKeys,
+);
+const med = (day, hour, period = "bedtime", status = "taken") =>
+  entry("medication", { period, status }, day, hour);
+assert.deepEqual(remind(2, [med(5, 23)]), []);
+assert.deepEqual(remind(22, [med(6, 2)]), ["bedtime"]);
+assert.deepEqual(remind(12, [med(6, 8, "morning")]), ["noon"]);
+assert.deepEqual(
+  remind(12, [med(6, 12, "noon", "skipped")], ["noon", "diet"]),
+  ["diet"],
+);

@@ -54,6 +54,7 @@ export const meals = {
   breakfast: "早餐",
   lunch: "午餐",
   dinner: "晚餐",
+  lateNight: "宵夜",
   snack: "點心",
   drink: "飲料",
 };

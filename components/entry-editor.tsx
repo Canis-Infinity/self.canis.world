@@ -51,6 +51,7 @@ export function EntryEditor({
   kind,
   record,
   initialDate,
+  initialPeriod,
   onClose,
   onSaved,
   onDelete,
@@ -58,6 +59,7 @@ export function EntryEditor({
   kind: Kind;
   record?: Entry;
   initialDate?: Date;
+  initialPeriod?: keyof typeof medicationPeriods;
   onClose: () => void;
   onSaved: () => Promise<void>;
   onDelete?: () => void;
@@ -91,7 +93,7 @@ export function EntryEditor({
                   .join("\n"),
                 drinks: "",
               }
-            : record?.data || {},
+            : record?.data || (initialPeriod ? { period: initialPeriod } : {}),
       ).map(([k, v]) => [k, String(v)]),
     ),
   );

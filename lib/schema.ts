@@ -14,9 +14,12 @@ const entry = z.discriminatedUnion("kind", [
     kind: z.literal("diet"),
     data: z
       .object({
-        meal: z.enum(["breakfast", "lunch", "dinner", "snack", "drink"], {
-          error: "請選擇餐別",
-        }),
+        meal: z.enum(
+          ["breakfast", "lunch", "dinner", "lateNight", "snack", "drink"],
+          {
+            error: "請選擇餐別",
+          },
+        ),
         food: z.string().trim().max(4100).default(""),
         drinks: z.string().trim().max(1000).default(""),
         appetite: z

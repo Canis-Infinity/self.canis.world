@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
+  Settings,
   Leaf,
   LayoutDashboard,
   FileText,
@@ -53,6 +54,7 @@ import { AuthContext, type User } from "./auth-context";
 import { Login } from "./login";
 import { PageSkeleton } from "./page-skeleton";
 import { SiteFooter } from "./site-footer";
+import { ReminderDialog } from "./reminder-dialog";
 const navigation = [
   { href: "/", label: "狀態總覽", icon: LayoutDashboard },
   ...kinds.map((kind) => ({
@@ -61,6 +63,7 @@ const navigation = [
     icon: categories[kind].icon,
   })),
   { href: "/report", label: "回診摘要", icon: FileText },
+  { href: "/settings", label: "設定", icon: Settings },
   { href: "/admin", label: "使用者管理", icon: ShieldCheck },
 ];
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -119,7 +122,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       />
     );
   return (
-    <AuthContext.Provider value={{ user, refreshTick, expire }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        refreshTick,
+        expire,
+        updateReminders: (reminders) =>
+          setUser((current) =>
+            current && current.email === user?.email
+              ? { ...current, reminders }
+              : current,
+          ),
+      }}
+    >
+      {user && (
+        <ReminderDialog
+          onSaved={() => setRefreshTick((n) => n + 1)}
+          key={user.email}
+          enabled={user.reminders ?? []}
+        />
+      )}
       <SidebarProvider>
         <NavigationSidebar user={user} onLogout={logout} />
         <SidebarInset className="min-w-0 print:m-0 print:shadow-none">

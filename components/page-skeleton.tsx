@@ -1,10 +1,12 @@
 "use client";
+import SettingsLoading from "@/app/settings/loading";
 import AdminLoading from "@/app/admin/loading";
 import { usePathname } from "next/navigation";
 import { ContentSkeleton, type SkeletonView } from "./content-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 export function PageSkeleton() {
   const pathname = usePathname();
+  if (pathname === "/settings") return <SettingsLoading />;
   if (pathname === "/admin") return <AdminLoading />;
   if (pathname === "/login")
     return (

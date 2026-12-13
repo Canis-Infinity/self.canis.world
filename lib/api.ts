@@ -1,3 +1,4 @@
+import type { Reminder } from "./reminders";
 import type { Entry } from "./records";
 export class ApiError extends Error {
   constructor(
@@ -42,4 +43,11 @@ export async function getEntries(signal?: AbortSignal, params = "") {
     pages = result.pages;
   }
   return records;
+}
+
+export function saveReminder(key: Reminder, enabled: boolean) {
+  return api<{ reminders: Reminder[] }>("/settings/reminders", {
+    method: "PATCH",
+    body: JSON.stringify({ key, enabled }),
+  });
 }
