@@ -278,6 +278,20 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
       await page.$eval(medicationNav, (e) => e.getAttribute("data-slot")),
       "pagination",
     );
+    const initialUrl = page.url();
+    await page.evaluate(() => {
+      window.paginationProgress = new MutationObserver((records) => {
+        for (const record of records) {
+          if ([...record.addedNodes].some((node) => node.id === "nprogress")) {
+            window.paginationStartedLoader = true;
+          }
+        }
+      });
+      window.paginationProgress.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+    });
     const active = await page.$eval(
       `${medicationNav} [aria-current="page"]`,
       (e) => e.textContent,
@@ -303,11 +317,20 @@ const puppeteer = require("../../backend/node_modules/puppeteer-core");
     await page.click(`${medicationNav} [aria-label="第 1 頁"]`);
     assert.equal(
       await page.$eval(`${medicationNav} [aria-label="上一頁"]`, (e) =>
-        e.getAttribute("aria-disabled"),
+        e.matches("button:disabled"),
       ),
-      "true",
+      true,
     );
     await page.click(`${medicationNav} [aria-label="第 ${active} 頁"]`);
+    assert.equal(page.url(), initialUrl);
+    assert.equal(
+      await page.evaluate(() => {
+        window.paginationProgress.disconnect();
+        return Boolean(window.paginationStartedLoader);
+      }),
+      false,
+      "pagination must not start nextjs-toploader",
+    );
     const qualityPath = await page.$eval(
       '[aria-label="睡眠品質趨勢圖"] .recharts-line-curve',
       (e) => e.getAttribute("d"),

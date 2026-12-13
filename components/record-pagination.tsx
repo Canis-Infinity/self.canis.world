@@ -10,7 +10,7 @@ import {
   Pagination,
   PaginationContent,
   PaginationItem,
-  PaginationLink,
+  PaginationButton,
   PaginationPrevious,
   PaginationNext,
   PaginationEllipsis,
@@ -86,9 +86,8 @@ export function PageNavigation({
     .filter((n) => n >= 1 && n <= pages)
     .sort((a, b) => a - b);
   const props = (target: number) => ({
-    href: `?page=${target}`,
-    onClick: (event: React.MouseEvent) => {
-      event.preventDefault();
+    disabled: target < 1 || target > pages,
+    onClick: () => {
       if (target >= 1 && target <= pages && target !== page) onChange(target);
     },
   });
@@ -100,9 +99,6 @@ export function PageNavigation({
             {...props(page - 1)}
             text="上一頁"
             aria-label="上一頁"
-            aria-disabled={page === 1}
-            tabIndex={page === 1 ? -1 : undefined}
-            className={page === 1 ? "pointer-events-none opacity-40" : ""}
           />
         </PaginationItem>
         {numbers.map((number, index) => (
@@ -110,13 +106,13 @@ export function PageNavigation({
             {index > 0 && number - numbers[index - 1] > 1 && (
               <PaginationEllipsis />
             )}
-            <PaginationLink
+            <PaginationButton
               {...props(number)}
               isActive={page === number}
               aria-label={`第 ${number} 頁`}
             >
               {number}
-            </PaginationLink>
+            </PaginationButton>
           </PaginationItem>
         ))}
         <PaginationItem>
@@ -124,9 +120,6 @@ export function PageNavigation({
             {...props(page + 1)}
             text="下一頁"
             aria-label="下一頁"
-            aria-disabled={page === pages}
-            tabIndex={page === pages ? -1 : undefined}
-            className={page === pages ? "pointer-events-none opacity-40" : ""}
           />
         </PaginationItem>
       </PaginationContent>
