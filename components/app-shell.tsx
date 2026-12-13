@@ -127,10 +127,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         user,
         refreshTick,
         expire,
-        updateReminders: (reminders) =>
+        updateProfile: (changes) =>
           setUser((current) =>
             current && current.email === user?.email
-              ? { ...current, reminders }
+              ? { ...current, ...changes }
               : current,
           ),
       }}

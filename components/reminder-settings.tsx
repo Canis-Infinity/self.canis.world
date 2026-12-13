@@ -31,14 +31,14 @@ const groups = [
   },
 ];
 export function ReminderSettings() {
-  const { user, updateReminders } = useAuth();
+  const { user, updateProfile } = useAuth();
   const [saving, setSaving] = useState<Reminder | null>(null);
   async function toggle(key: Reminder, enabled: boolean) {
     if (saving) return;
     setSaving(key);
     try {
       const result = await saveReminder(key, enabled);
-      updateReminders(result.reminders);
+      updateProfile({ reminders: result.reminders });
     } catch {
       toast.add({ title: "提醒設定儲存失敗，請再試一次", type: "error" });
     } finally {
@@ -46,9 +46,8 @@ export function ReminderSettings() {
     }
   }
   return (
-    <main id="main" className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-6">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">提醒設定</h1>
         <p className="text-sm text-muted-foreground">
           開啟網站時，以一個對話框顯示提醒。設定會自動儲存到你的帳號，時段依裝置時間判斷。
         </p>
@@ -96,6 +95,6 @@ export function ReminderSettings() {
           </Card>
         ))}
       </div>
-    </main>
+    </div>
   );
 }

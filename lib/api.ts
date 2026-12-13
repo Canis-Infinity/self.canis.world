@@ -51,3 +51,20 @@ export function saveReminder(key: Reminder, enabled: boolean) {
     body: JSON.stringify({ key, enabled }),
   });
 }
+
+export function saveName(name: string) {
+  return api<{ name: string }>("/auth/profile", {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+  });
+}
+export function changePassword(values: {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}) {
+  return api<{ ok: true }>("/auth/password", {
+    method: "POST",
+    body: JSON.stringify(values),
+  });
+}

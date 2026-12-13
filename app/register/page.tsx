@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Leaf, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/password-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -89,10 +90,9 @@ export default function Page() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">密碼</Label>
-                <Input
+                <PasswordInput
                   id="password"
                   name="password"
-                  type="password"
                   required
                   minLength={12}
                   autoComplete="new-password"
@@ -105,10 +105,9 @@ export default function Page() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="confirmPassword">確認密碼</Label>
-                <Input
+                <PasswordInput
                   id="confirmPassword"
                   name="confirmPassword"
-                  type="password"
                   required
                   autoComplete="new-password"
                   disabled={busy}

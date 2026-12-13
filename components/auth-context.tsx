@@ -9,10 +9,10 @@ export type User = {
 };
 export const AuthContext = createContext<{
   user: User | null;
-  updateReminders: (keys: Reminder[]) => void;
+  updateProfile: (changes: Partial<Pick<User, "name" | "reminders">>) => void;
   refreshTick: number;
   expire: () => void;
-}>({ user: null, updateReminders: () => {}, refreshTick: 0, expire: () => {} });
+}>({ user: null, updateProfile: () => {}, refreshTick: 0, expire: () => {} });
 export function useAuth() {
   return useContext(AuthContext);
 }
