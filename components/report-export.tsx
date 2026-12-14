@@ -150,7 +150,7 @@ export function ReportExport({
     {
       value: "email",
       label: "寄送到 Email",
-      description: `將含個人健康資料的 PDF 附件寄到您的帳號信箱 ${email}。`,
+      description: `將含個人健康資料的 PDF 附件寄到您的帳號信箱 ${email}。若包含圖片，寄送時會壓縮圖片。`,
       icon: Mail,
     },
     {

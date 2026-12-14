@@ -43,7 +43,13 @@ async function requestReport(delivery: "download" | "email") {
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.message || "PDF 產生失敗，請稍後重試");
+    const fallback =
+      response.status === 413
+        ? "報表資料過大，請縮短日期區間或取消包含圖片。"
+        : delivery === "email"
+          ? "無法確認寄送結果，請先查看信箱或稍後再試。"
+          : "PDF 產生失敗，請稍後重試";
+    throw new Error(data?.message || fallback);
   }
   return response;
 }
