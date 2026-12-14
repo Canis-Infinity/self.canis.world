@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Download, FileText, Printer, Braces } from "lucide-react";
+import { Download, FileText, Printer, Braces, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +22,7 @@ export function ReportExport({
   total,
   prepare,
   onFinish,
-  name,
+  email,
   from,
   to,
   query,
@@ -35,7 +35,7 @@ export function ReportExport({
   total: number;
   prepare: () => Promise<Entry[]>;
   onFinish: () => void;
-  name: string;
+  email: string;
   from: Date;
   to: Date;
   query: string;
@@ -84,6 +84,15 @@ export function ReportExport({
         window.print();
         return;
       }
+      if (format === "email") {
+        await (await import("@/lib/report-pdf")).emailReportPdf();
+        manager.add({
+          title: "回診摘要已送交寄信服務",
+          description: `請到 ${email} 查收 PDF 附件。`,
+          type: "success",
+        });
+        return;
+      }
       const end = new Date(to);
       end.setHours(23, 59, 59, 999);
       const blob =
@@ -122,7 +131,7 @@ export function ReportExport({
       });
     } catch (error) {
       manager.add({
-        title: "無法匯出報表",
+        title: format === "email" ? "回診摘要寄送失敗" : "無法匯出報表",
         description: error instanceof Error ? error.message : "請稍後重試",
         type: "error",
       });
@@ -137,6 +146,12 @@ export function ReportExport({
       label: "PDF",
       description: "產生可下載的回診摘要，適合儲存或提供醫師查看。",
       icon: FileText,
+    },
+    {
+      value: "email",
+      label: "寄送到 Email",
+      description: `將含個人健康資料的 PDF 附件寄到您的帳號信箱 ${email}。`,
+      icon: Mail,
     },
     {
       value: "json",
@@ -210,7 +225,7 @@ export function ReportExport({
                     <option.icon className="mt-0.5 size-5 shrink-0" />
                     <span className="min-w-0 flex-1 space-y-2">
                       <span className="block font-medium">{option.label}</span>
-                      <span className="block text-sm leading-relaxed font-normal text-muted-foreground">
+                      <span className="block text-sm break-words leading-relaxed font-normal text-muted-foreground">
                         {option.description}
                       </span>
                     </span>
@@ -252,12 +267,16 @@ export function ReportExport({
               取消
             </Button>
             <Button disabled={busy || disabled} onClick={confirmExport}>
-              <Download />
-              {busy
-                ? "正在產生報表…"
-                : format === "print"
-                  ? "確認列印"
-                  : "確認匯出"}
+              {format === "email" ? <Mail /> : <Download />}
+              {format === "email"
+                ? busy
+                  ? "寄送中…"
+                  : "確認寄送"
+                : busy
+                  ? "正在產生報表…"
+                  : format === "print"
+                    ? "確認列印"
+                    : "確認匯出"}
             </Button>
           </DialogFooter>
         </Toaster>

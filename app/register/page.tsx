@@ -54,14 +54,16 @@ export default function Page() {
           <section role="status" className="space-y-4">
             <ShieldCheck className="size-10 text-primary" />
             <h1 className="text-3xl font-semibold">申請已送出</h1>
-            <p className="text-muted-foreground">請等待管理員核准後再登入。</p>
+            <p className="text-muted-foreground">
+              管理員審核通過後，我們會寄送通知到您的註冊信箱。
+            </p>
           </section>
         ) : (
           <>
             <header className="space-y-3">
               <h1 className="text-3xl font-semibold">申請自己的空間</h1>
               <p className="text-muted-foreground">
-                填寫資料，管理員核准後即可開始記錄。
+                管理員審核通過後，我們會寄送通知到您的註冊信箱。
               </p>
             </header>
             <form onSubmit={submit} className="space-y-5">

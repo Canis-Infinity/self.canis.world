@@ -424,7 +424,7 @@ export function SelfApp({
                   total={total}
                   prepare={prepareExport}
                   onFinish={() => setExportRecords(null)}
-                  name={user?.name || ""}
+                  email={user?.email || ""}
                   from={from}
                   to={to}
                   query={search}

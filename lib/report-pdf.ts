@@ -1,4 +1,4 @@
-export async function createReportPdf() {
+async function requestReport(delivery: "download" | "email") {
   const report = document.getElementById("main");
   if (!report) throw new Error("找不到回診摘要，請重新整理後再試");
   const clone = report.cloneNode(true) as HTMLElement;
@@ -33,6 +33,7 @@ export async function createReportPdf() {
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Self-Request": "1" },
     body: JSON.stringify({
+      delivery,
       html: clone.outerHTML,
       css: css.join("\n"),
       theme: document.documentElement.classList.contains("dark")
@@ -44,5 +45,21 @@ export async function createReportPdf() {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.message || "PDF 產生失敗，請稍後重試");
   }
-  return response.blob();
+  return response;
+}
+
+export async function createReportPdf() {
+  return (await requestReport("download")).blob();
+}
+
+export async function emailReportPdf() {
+  const response = await requestReport("email");
+  const result: unknown = await response.json().catch(() => null);
+  if (
+    !result ||
+    typeof result !== "object" ||
+    !("sent" in result) ||
+    result.sent !== true
+  )
+    throw new Error("無法確認寄送結果，請先查看信箱或稍後再試");
 }
