@@ -98,17 +98,22 @@ export default function Page() {
     setPending(true);
     setActionError("");
     try {
-      const result = await api<{ user: User }>(
-        `/admin/users/${action.user.id}`,
-        {
+      const result = await toast.promise(
+        api<{ user: User }>(`/admin/users/${action.user.id}`, {
           method: "PATCH",
           body: JSON.stringify({
             status: action.status,
             version: action.user.version,
           }),
+        }),
+        {
+          loading: { title: "正在更新帳號…" },
+          success: { title: "帳號狀態已更新" },
+          error: (error: unknown) => ({
+            title: error instanceof Error ? error.message : "操作失敗",
+          }),
         },
       );
-      toast.add({ title: "帳號狀態已更新", type: "success" });
       setUsers((items) =>
         items.map((user) => (user.id === result.user.id ? result.user : user)),
       );

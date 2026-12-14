@@ -343,3 +343,8 @@
     cursor: pointer;
   }
 }
+
+/* 編輯與匯出對話框共用全站通知。 */
+[data-slot="toast-viewport"] {
+  z-index: 70;
+}

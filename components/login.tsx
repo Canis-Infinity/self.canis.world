@@ -42,7 +42,7 @@ export function Login({
     const values = new FormData(e.currentTarget);
     setBusy(true);
 
-    try {
+    async function signIn() {
       if (!email.trim()) throw new Error("請填寫電子郵件");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
         throw new Error("請填寫有效的電子郵件");
@@ -59,12 +59,18 @@ export function Login({
         else localStorage.removeItem("self-remember-email");
       } catch {}
       await onLogin(result.user);
-    } catch (e) {
-      toast.add({
-        title: "無法登入",
-        description: (e as Error).message,
-        type: "error",
-      });
+    }
+    try {
+      await toast
+        .promise(signIn(), {
+          loading: { title: "登入中…" },
+          success: { title: "登入成功" },
+          error: (error: unknown) => ({
+            title: "無法登入",
+            description: error instanceof Error ? error.message : "請稍後重試",
+          }),
+        })
+        .catch(() => undefined);
     } finally {
       setBusy(false);
     }

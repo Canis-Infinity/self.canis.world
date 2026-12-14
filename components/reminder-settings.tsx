@@ -37,10 +37,14 @@ export function ReminderSettings() {
     if (saving) return;
     setSaving(key);
     try {
-      const result = await saveReminder(key, enabled);
-      updateProfile({ reminders: result.reminders });
-    } catch {
-      toast.add({ title: "提醒設定儲存失敗，請再試一次", type: "error" });
+      const result = await toast
+        .promise(saveReminder(key, enabled), {
+          loading: { title: "儲存提醒設定中…" },
+          success: { title: "提醒設定已儲存" },
+          error: { title: "提醒設定儲存失敗，請再試一次" },
+        })
+        .catch(() => null);
+      if (result) updateProfile({ reminders: result.reminders });
     } finally {
       setSaving(null);
     }

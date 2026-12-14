@@ -93,17 +93,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => controller.abort();
   }, []);
   async function logout() {
-    try {
+    async function signOut() {
       await api("/auth/logout", { method: "POST", body: "{}" });
       setUser(null);
-      toast.add({ title: "已登出", type: "success" });
-    } catch (e) {
-      toast.add({
-        title: "無法登出",
-        description: (e as Error).message,
-        type: "error",
-      });
     }
+    await toast
+      .promise(signOut(), {
+        loading: { title: "登出中…" },
+        success: { title: "已登出" },
+        error: (error: unknown) => ({
+          title: "無法登出",
+          description: error instanceof Error ? error.message : "請稍後重試",
+        }),
+      })
+      .catch(() => undefined);
   }
   if (
     pathname !== "/login" &&

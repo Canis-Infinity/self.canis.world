@@ -31,12 +31,11 @@ export function AccountSettings() {
     event.preventDefault();
     if (saving) return;
     setSaving(action);
-    try {
+    async function saveSettings() {
       if (action === "name") {
         const result = await saveName(name.trim());
         setName(result.name);
         updateProfile({ name: result.name });
-        toast.add({ title: "名稱已更新", type: "success" });
         return;
       }
       const data = new FormData(event.currentTarget);
@@ -50,13 +49,25 @@ export function AccountSettings() {
         throw new Error("新密碼不可與目前密碼相同");
       await changePassword({ currentPassword, newPassword, confirmPassword });
       expire();
-      toast.add({ title: "密碼已更新，請使用新密碼重新登入", type: "success" });
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) expire();
-      toast.add({
-        title: error instanceof Error ? error.message : "儲存失敗，請稍後再試",
-        type: "error",
-      });
+    }
+    try {
+      await toast
+        .promise(saveSettings(), {
+          loading: { title: "儲存中…" },
+          success: {
+            title:
+              action === "name"
+                ? "名稱已更新"
+                : "密碼已更新，請使用新密碼重新登入",
+          },
+          error: (error: unknown) => ({
+            title:
+              error instanceof Error ? error.message : "儲存失敗，請稍後再試",
+          }),
+        })
+        .catch((error: unknown) => {
+          if (error instanceof ApiError && error.status === 401) expire();
+        });
     } finally {
       setSaving(null);
     }

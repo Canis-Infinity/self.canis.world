@@ -276,21 +276,27 @@ export function SelfApp({
   async function remove() {
     if (!deleting) return;
     setDeleteBusy(true);
-    try {
-      await api(`/entries/${deleting.id}`, {
+    const target = deleting;
+    async function deleteRecord() {
+      await api(`/entries/${target.id}`, {
         method: "DELETE",
-        body: JSON.stringify({ version: deleting.version }),
+        body: JSON.stringify({ version: target.version }),
       });
       setDeleting(null);
-      toast.add({ title: "紀錄已刪除", type: "success" });
       await load(true);
       setRevision((value) => value + 1);
-    } catch (e) {
-      toast.add({
-        title: "無法刪除",
-        description: (e as Error).message,
-        type: "error",
-      });
+    }
+    try {
+      await toast
+        .promise(deleteRecord(), {
+          loading: { title: "刪除紀錄中…" },
+          success: { title: "紀錄已刪除" },
+          error: (error: unknown) => ({
+            title: "無法刪除",
+            description: error instanceof Error ? error.message : "請稍後重試",
+          }),
+        })
+        .catch(() => undefined);
     } finally {
       setDeleteBusy(false);
     }

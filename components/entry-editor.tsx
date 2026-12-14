@@ -24,7 +24,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { ImageAttachments, type Attachment } from "./image-attachments";
-import { toast, Toaster, createToastManager } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { DateTimeField } from "./date-time-field";
 import { api } from "@/lib/api";
@@ -111,7 +111,6 @@ export function EntryEditor({
   );
   const images = attachments.flatMap((a) => (a.id ? [a.id] : []));
   const [busy, setBusy] = useState(false);
-  const [formToast] = useState(createToastManager);
   const set = (key: string, value: string) =>
     setData((d) => ({ ...d, [key]: value }));
   function field(
@@ -238,7 +237,7 @@ export function EntryEditor({
     e.preventDefault();
 
     setBusy(true);
-    try {
+    async function saveRecord() {
       let values: unknown = data;
       switch (kind) {
         case "mood":
@@ -354,19 +353,20 @@ export function EntryEditor({
           ...(record && { version: record.version }),
         }),
       });
-      toast.add({
-        title: record ? "紀錄已更新" : "紀錄已儲存",
-        type: "success",
-      });
       await onSaved();
       onClose();
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "儲存失敗";
-      formToast.add({
-        title: "請檢查紀錄內容",
-        description: message,
-        type: "error",
-      });
+    }
+    try {
+      await toast
+        .promise(saveRecord(), {
+          loading: { title: "儲存紀錄中…" },
+          success: { title: record ? "紀錄已更新" : "紀錄已儲存" },
+          error: (error: unknown) => ({
+            title: "請檢查紀錄內容",
+            description: error instanceof Error ? error.message : "請稍後重試",
+          }),
+        })
+        .catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -388,233 +388,231 @@ export function EntryEditor({
             {categories[kind].description}。星號為必填。
           </DialogDescription>
         </DialogHeader>
-        <Toaster toastManager={formToast}>
-          <form
-            id="entry-editor-form"
-            className="min-h-0 space-y-6 overflow-y-auto px-1 py-1"
-            onSubmit={save}
-            noValidate
-          >
-            <fieldset disabled={busy} className="space-y-6">
-              {kind === "appointment" && (
-                <div className="space-y-2">
-                  <Label htmlFor="entry-title">標題 *</Label>
-                  <Input
-                    id="entry-title"
-                    required
-                    maxLength={120}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                  />
-                </div>
-              )}
-              <DateTimeField
-                label={kind === "appointment" ? "回診日期" : "紀錄日期與時間"}
-                value={date}
-                dateOnly={kind === "appointment"}
-                onChange={setDate}
-              />
-              {kind === "mood" && (
-                <>
-                  {tenPoint("score", "此刻心情", "很低落", "很好")}
-                  {tenPoint("selfHarmUrge", "自傷傾向", "沒有", "非常強烈", 0)}
-                  {tenPoint("suicideUrge", "自殺傾向", "沒有", "非常強烈", 0)}
-                  <p className="text-sm text-muted-foreground">
-                    以下記錄這次日誌時段內的情況，未填寫不代表沒有。
-                  </p>
-                  {radio(
-                    "selfHarmed",
-                    "是否曾自傷",
-                    { false: "無", true: "有", "": "未填寫" },
-                    true,
-                  )}
-                  {radio(
-                    "suicideAttempted",
-                    "是否曾嘗試自殺",
-                    { false: "無", true: "有", "": "未填寫" },
-                    true,
-                  )}
-                  {field("emotions", "感受關鍵字", {
-                    placeholder: "例如：焦慮、安心、疲憊",
-                    max: 200,
-                  })}
-                  {field("trigger", "發生了什麼事？", { multiline: true })}
-                </>
-              )}
-              {kind === "sleep" && (
-                <>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <DateTimeField
-                      label="入睡"
-                      minutePrecision
-                      value={bedtime}
-                      onChange={setBedtime}
-                    />
-                    <DateTimeField
-                      label="起床"
-                      minutePrecision
-                      value={wakeAt}
-                      onChange={setWakeAt}
-                    />
-                  </div>
-                  {score("quality", "睡眠品質", [
-                    "很差",
-                    "較差",
-                    "普通",
-                    "不錯",
-                    "很好",
-                  ])}
-                </>
-              )}
-              {kind === "body" && (
-                <>
-                  <div className="space-y-2">
-                    <Label id="metric-label">量測項目 *</Label>
-                    <Select
-                      value={data.metric || "weight"}
-                      onValueChange={(v) => {
-                        if (v)
-                          setData((d) => ({
-                            ...d,
-                            metric: v,
-                            unit: units[v as keyof typeof units],
-                          }));
-                      }}
-                    >
-                      <SelectTrigger aria-labelledby="metric-label">
-                        <SelectValue>
-                          {
-                            metrics[
-                              (data.metric || "weight") as keyof typeof metrics
-                            ]
-                          }
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(metrics).map(([value, label]) => (
-                          <SelectItem key={value} value={value}>
-                            <Activity />
-                            {label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {field("value", "數值", { type: "number", required: true })}
-                    <div className="space-y-2">
-                      <Label htmlFor="unit">單位 *</Label>
-                      <Input
-                        id="unit"
-                        required
-                        value={data.unit ?? "kg"}
-                        maxLength={30}
-                        onChange={(e) => set("unit", e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-              {kind === "medication" && (
-                <>
-                  {radio("period", "用藥時段", medicationPeriods)}
-                  {radio("status", "是否服用", {
-                    taken: "已服用",
-                    skipped: "未服用",
-                  })}
-                  {field("reaction", "用藥後反應／不適", {
-                    multiline: true,
-                    placeholder: "例如：服用後約一小時覺得頭暈",
-                    max: 2000,
-                  })}
-                </>
-              )}
-              {kind === "diet" && (
-                <>
-                  {radio("meal", "餐別", meals)}
-                  {field(
-                    "food",
-                    data.meal === "drink" ? "喝了什麼" : "吃了什麼",
-                    { multiline: true, required: true, max: 4100 },
-                  )}
-                  {tenPoint("appetite", "食慾", "沒有食慾", "食慾旺盛")}
-                </>
-              )}
-              {kind === "reflection" && (
-                <>
-                  {field("content", "我的想法", {
-                    required: true,
-                    multiline: true,
-                    max: 10000,
-                  })}
-                </>
-              )}
-              {kind === "appointment" && (
-                <>
-                  {radio("session", "看診時段", appointmentSessions)}
-                  {field("number", "看診號碼", {
-                    max: 30,
-                    placeholder: "例如：25",
-                  })}
-                  {field("questions", "想討論的事", {
-                    multiline: true,
-                    max: 5000,
-                  })}
-                </>
-              )}
-              {kind !== "reflection" && kind !== "appointment" && (
-                <div className="space-y-2">
-                  <Label htmlFor="entry-note">補充備註</Label>
-                  <Textarea
-                    id="entry-note"
-                    rows={3}
-                    maxLength={10000}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                </div>
-              )}
-              {kind !== "appointment" && (
-                <ImageAttachments
-                  value={attachments}
-                  onChange={setAttachments}
-                  disabled={busy}
-                  onReject={(message) =>
-                    formToast.add({
-                      title: "無法加入圖片",
-                      description: message,
-                      type: "error",
-                    })
-                  }
+        <form
+          id="entry-editor-form"
+          className="min-h-0 space-y-6 overflow-y-auto px-1 py-1"
+          onSubmit={save}
+          noValidate
+        >
+          <fieldset disabled={busy} className="space-y-6">
+            {kind === "appointment" && (
+              <div className="space-y-2">
+                <Label htmlFor="entry-title">標題 *</Label>
+                <Input
+                  id="entry-title"
+                  required
+                  maxLength={120}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
                 />
-              )}
-            </fieldset>
-          </form>
-          <DialogFooter>
-            {onDelete && (
-              <Button
-                type="button"
-                variant="destructive"
-                className="mr-auto"
-                disabled={busy}
-                onClick={onDelete}
-              >
-                刪除紀錄
-              </Button>
+              </div>
             )}
+            <DateTimeField
+              label={kind === "appointment" ? "回診日期" : "紀錄日期與時間"}
+              value={date}
+              dateOnly={kind === "appointment"}
+              onChange={setDate}
+            />
+            {kind === "mood" && (
+              <>
+                {tenPoint("score", "此刻心情", "很低落", "很好")}
+                {tenPoint("selfHarmUrge", "自傷傾向", "沒有", "非常強烈", 0)}
+                {tenPoint("suicideUrge", "自殺傾向", "沒有", "非常強烈", 0)}
+                <p className="text-sm text-muted-foreground">
+                  以下記錄這次日誌時段內的情況，未填寫不代表沒有。
+                </p>
+                {radio(
+                  "selfHarmed",
+                  "是否曾自傷",
+                  { false: "無", true: "有", "": "未填寫" },
+                  true,
+                )}
+                {radio(
+                  "suicideAttempted",
+                  "是否曾嘗試自殺",
+                  { false: "無", true: "有", "": "未填寫" },
+                  true,
+                )}
+                {field("emotions", "感受關鍵字", {
+                  placeholder: "例如：焦慮、安心、疲憊",
+                  max: 200,
+                })}
+                {field("trigger", "發生了什麼事？", { multiline: true })}
+              </>
+            )}
+            {kind === "sleep" && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DateTimeField
+                    label="入睡"
+                    minutePrecision
+                    value={bedtime}
+                    onChange={setBedtime}
+                  />
+                  <DateTimeField
+                    label="起床"
+                    minutePrecision
+                    value={wakeAt}
+                    onChange={setWakeAt}
+                  />
+                </div>
+                {score("quality", "睡眠品質", [
+                  "很差",
+                  "較差",
+                  "普通",
+                  "不錯",
+                  "很好",
+                ])}
+              </>
+            )}
+            {kind === "body" && (
+              <>
+                <div className="space-y-2">
+                  <Label id="metric-label">量測項目 *</Label>
+                  <Select
+                    value={data.metric || "weight"}
+                    onValueChange={(v) => {
+                      if (v)
+                        setData((d) => ({
+                          ...d,
+                          metric: v,
+                          unit: units[v as keyof typeof units],
+                        }));
+                    }}
+                  >
+                    <SelectTrigger aria-labelledby="metric-label">
+                      <SelectValue>
+                        {
+                          metrics[
+                            (data.metric || "weight") as keyof typeof metrics
+                          ]
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(metrics).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          <Activity />
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {field("value", "數值", { type: "number", required: true })}
+                  <div className="space-y-2">
+                    <Label htmlFor="unit">單位 *</Label>
+                    <Input
+                      id="unit"
+                      required
+                      value={data.unit ?? "kg"}
+                      maxLength={30}
+                      onChange={(e) => set("unit", e.target.value)}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+            {kind === "medication" && (
+              <>
+                {radio("period", "用藥時段", medicationPeriods)}
+                {radio("status", "是否服用", {
+                  taken: "已服用",
+                  skipped: "未服用",
+                })}
+                {field("reaction", "用藥後反應／不適", {
+                  multiline: true,
+                  placeholder: "例如：服用後約一小時覺得頭暈",
+                  max: 2000,
+                })}
+              </>
+            )}
+            {kind === "diet" && (
+              <>
+                {radio("meal", "餐別", meals)}
+                {field(
+                  "food",
+                  data.meal === "drink" ? "喝了什麼" : "吃了什麼",
+                  { multiline: true, required: true, max: 4100 },
+                )}
+                {tenPoint("appetite", "食慾", "沒有食慾", "食慾旺盛")}
+              </>
+            )}
+            {kind === "reflection" && (
+              <>
+                {field("content", "我的想法", {
+                  required: true,
+                  multiline: true,
+                  max: 10000,
+                })}
+              </>
+            )}
+            {kind === "appointment" && (
+              <>
+                {radio("session", "看診時段", appointmentSessions)}
+                {field("number", "看診號碼", {
+                  max: 30,
+                  placeholder: "例如：25",
+                })}
+                {field("questions", "想討論的事", {
+                  multiline: true,
+                  max: 5000,
+                })}
+              </>
+            )}
+            {kind !== "reflection" && kind !== "appointment" && (
+              <div className="space-y-2">
+                <Label htmlFor="entry-note">補充備註</Label>
+                <Textarea
+                  id="entry-note"
+                  rows={3}
+                  maxLength={10000}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </div>
+            )}
+            {kind !== "appointment" && (
+              <ImageAttachments
+                value={attachments}
+                onChange={setAttachments}
+                disabled={busy}
+                onReject={(message) =>
+                  toast.add({
+                    title: "無法加入圖片",
+                    description: message,
+                    type: "error",
+                  })
+                }
+              />
+            )}
+          </fieldset>
+        </form>
+        <DialogFooter>
+          {onDelete && (
             <Button
               type="button"
-              variant="outline"
+              variant="destructive"
+              className="mr-auto"
               disabled={busy}
-              onClick={onClose}
+              onClick={onDelete}
             >
-              取消
+              刪除紀錄
             </Button>
-            <Button type="submit" form="entry-editor-form" disabled={busy}>
-              {busy ? "儲存中…" : "儲存紀錄"}
-            </Button>
-          </DialogFooter>
-        </Toaster>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onClose}
+          >
+            取消
+          </Button>
+          <Button type="submit" form="entry-editor-form" disabled={busy}>
+            {busy ? "儲存中…" : "儲存紀錄"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
