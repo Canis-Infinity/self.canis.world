@@ -87,13 +87,13 @@ npm run create-self-user
 
 ```sh
 docker restart backend_canis_world
-docker exec -it backend_canis_world npm run create-self-user
+docker exec -it backend_canis_world node scripts/create-self-user.js
 ```
 
 或在 **backend 的 docker-compose.yml 所在目錄**使用 Compose：
 
 ```sh
-docker compose exec backend npm run create-self-user
+docker compose exec backend node scripts/create-self-user.js
 ```
 
 此指令是在 backend 容器執行，不是在 self 容器。不要把密碼放進 shell 參數或 commit。
@@ -104,7 +104,7 @@ docker compose exec backend npm run create-self-user
 
 ```sh
 cd /home/self.canis.world
-docker compose up -d
+docker compose up -d --build
 docker compose logs -f self
 ```
 
@@ -239,3 +239,9 @@ PDF 紀錄邊框與網頁一致：心情、食慾共用分數色階及 4px 左�
 ## 操作通知
 
 使用 [shadcn Base UI Toast](https://ui.shadcn.com/docs/components/base/toast)。單次提示使用 `toast.add`，非同步操作使用 `toast.promise` 在同一則通知中呈現進度和結果。失敗時 Promise 仍會拒絕，呼叫端須處理失敗並保留可重試的狀態。
+
+## 正式映像維護
+
+使用 Docker BuildKit 與 Node.js 24 多階段建置。更新程式後執行 `docker compose up -d --build`。更新基底時核對 Dockerfile 的版本及 SHA-256，執行 `docker compose build --pull --no-cache` 再執行 `docker compose up -d`，確保 Alpine 安全更新重新套用。正式映像不含 npm，請在有 npm 的建置環境執行 `npm audit`。
+
+映像只帶入 Next.js standalone 伺服器和靜態資源，以非 root 帳號執行。部署後驗證首頁與靜態資源。
