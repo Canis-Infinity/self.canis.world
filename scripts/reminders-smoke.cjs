@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const puppeteer = require("../../backend/node_modules/puppeteer-core");
+const puppeteer = require("puppeteer-core");
 (async () => {
   const browser = await puppeteer.launch({
     executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",

@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const puppeteer = require("../../backend/node_modules/puppeteer-core");
+const puppeteer = require("puppeteer-core");
 
 async function checkVisibility(page, ids) {
   for (const id of ids) {

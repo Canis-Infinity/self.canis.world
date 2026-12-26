@@ -11,7 +11,7 @@
 - 自我反思：保留標題、日期時間、我的想法與選填圖片，不顯示反思題目、感謝的事與備註。
 - 狀態紀錄都有日期時間，新增時預設當下；睡眠另記入睡與起床時間。回診只選日期與診別，不記錄時分。
 - 五類狀態紀錄皆可選填圖片：JPEG／PNG／WebP，每張 5 MB，每筆 4 張；回診安排不提供附件欄位。
-- 回診摘要：日期／關鍵字篩選、依類型整理，桌面列印或由瀏覽器另存 PDF，手機直接匯出 PDF，可包含圖片。PDF 由自有 backend 的 Chromium 列印引擎使用同一份報表 HTML 與列印樣式產生，保留卡片、分頁與可選取文字。回診卡片可開啟回診日前 30 天摘要。
+- 回診摘要：日期／關鍵字篩選、依類型整理，桌面列印或由瀏覽器另存 PDF，手機直接匯出 PDF，可包含圖片。下載與寄信的 PDF 由後端擷取摘要內容，以 PDFKit 產生繁中 A4 文件，保留分類、統計、分頁、圖片與可選取文字。瀏覽器列印仍套用網頁列印樣式，與 PDF 分頁可能不同。回診卡片可開啟回診日前 30 天摘要。
 - JSON 匯出包含目前篩選結果與圖片 ID，不含圖片二進位檔；它是資料交換格式，並非完整備份。
 - 淺色／深色／系統主題、Empty、Skeleton、Toast、自訂 404／500／離線頁面。
 - 原生 shadcn/ui Base Sidebar 保留在共用版型，切換頁面只載入內容區；月曆與一般內容使用對應的詳細 Skeleton。表單錯誤使用中文 Toast。
@@ -156,7 +156,7 @@ UI 測試可使用獨立暫存 MongoDB：在 backend 設定 `SELF_E2E=1` 後執�
 - 睡眠紀錄與平均睡眠以「hh 小時 mm 分鐘」顯示（例如「07 小時 05 分鐘」），取最接近的整分鐘；回診摘要、PDF 與列印沿用相同格式。
 - PDF 與列印的心情、食慾紀錄卡保留 1mm 左側色條，其餘三邊使用 0.25mm 彩色邊框，搭配 2% 同色系淡背景，保留分數對應顏色與文字對比。
 
-PDF 匯出需先部署 backend 最新版本，執行 `docker compose up -d --build --force-recreate` 安裝 Chromium 與繁體中文字型；再更新 self。PDF API 需登入，僅可讀取本人附件，不連線至外部網站，報表不落地保存。
+PDF 匯出需先部署 backend 最新版本，執行 `docker compose up -d --build --force-recreate` 載入內附的繁體中文字型；再更新 self。PDF API 需登入，僅可讀取本人附件，不連線至外部網站，報表不落地保存。
 
 PDF 匯出的 JSON 請求上限為 20 MB，Next.js 代理、backend 與 Nginx 需同步設定。附件由 backend 讀取，產出的 PDF 不受此請求上限限制；單張圖片上傳仍為 5 MB。
 
@@ -228,7 +228,7 @@ PDF 紀錄邊框與網頁一致：心情、食慾共用分數色階及 4px 左�
 - 不修改原始時間或狀態。每筆分開顯示「已服用／未服用」及實際時刻，不合併成勾選次數、不使用星號。只列有紀錄日期與時段，預設開啟最新一頁。
 - 睡眠僅供核對，不再決定歸屬日期。讀取篩選區間前後各兩天、不套用文字搜尋的睡眠紀錄；紀錄時間之後 4 小時內若只有一筆有效入睡紀錄，明細顯示該次入睡與起床時間；沒有或多筆候選皆明確說明。補充睡眠不混入圖表統計。
 
-資料彙整回歸檢查：`node scripts/trend-data.test.cjs`。瀏覽器測試：本機啟動 17347 後執行 `node scripts/dashboard-smoke.cjs`（使用 backend 的 puppeteer-core 與 Windows Chrome；測試攔截 API，不存取正式個人紀錄）。
+資料彙整回歸檢查：`node scripts/trend-data.test.cjs`。瀏覽器測試：本機啟動 17347 後執行 `node scripts/dashboard-smoke.cjs`（使用 Self 開發依賴 puppeteer-core 與 Windows Chrome；測試攔截 API，不存取正式個人紀錄）。
 
 睡眠品質趨勢僅呈現有紀錄的時段，不替未填日期產生空點；未記錄不代表沒有睡覺。其他趨勢仍保留區間內缺值。用藥表、紀錄清單與回診摘要共用 shadcn/ui Pagination。頁碼、上一頁與下一頁使用按鈕，保留目前頁碼標示與首尾停用狀態。換頁時不改變網址，也不會觸發全站載入進度條。
 
@@ -242,6 +242,6 @@ PDF 紀錄邊框與網頁一致：心情、食慾共用分數色階及 4px 左�
 
 ## 正式映像維護
 
-使用 Docker BuildKit 與 Node.js 24 多階段建置。更新程式後執行 `docker compose up -d --build`。更新基底時核對 Dockerfile 的版本及 SHA-256，執行 `docker compose build --pull --no-cache` 再執行 `docker compose up -d`，確保 Alpine 安全更新重新套用。正式映像不含 npm，請在有 npm 的建置環境執行 `npm audit`。
+使用 Docker BuildKit 與 Node.js 24 多階段建置。開發與更新相依套件沿用 npm，只提交 package-lock.json。Docker 以固定摘要的 Bun 1.5.0 讀取 npm 鎖檔，使用 --frozen-lockfile 與 --ignore-scripts 安裝，不執行相依套件的安裝腳本。專案建置腳本由 Node.js 執行。正式容器不包含 Bun。更新程式後執行 `docker compose up -d --build`。更新基底時核對 Dockerfile 的版本及 SHA-256，執行 `docker compose build --pull --no-cache` 再執行 `docker compose up -d`，確保 Alpine 安全更新重新套用。正式映像不含 npm，請在有 npm 的建置環境執行 `npm audit`。
 
 映像只帶入 Next.js standalone 伺服器和靜態資源，以非 root 帳號執行。部署後驗證首頁與靜態資源。
